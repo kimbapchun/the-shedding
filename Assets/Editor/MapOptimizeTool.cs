@@ -87,7 +87,7 @@ public static class MapOptimizeTool
         AssetDatabase.SaveAssets();
 
         int shadowsOff = 0;
-        foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
         {
             if (l.type == LightType.Directional || l.shadows == LightShadows.None) continue;
             l.shadows = LightShadows.None;
