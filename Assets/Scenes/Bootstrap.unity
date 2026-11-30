@@ -457,7 +457,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ce1946b53da7943d3b169769613003bd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TheShedding.Network.NetworkSceneLoader
-  gameSceneName: FirstFloorScene
+  gameSceneName: InGameScene
   lobbySceneName: Lobby
 --- !u!114 &499716750
 MonoBehaviour:
@@ -484,7 +484,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12b67303bc17348d78510b59898d8755, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.PlayerSpawner
-  characterPrefab: {fileID: 4893323654112024962, guid: 0f7b4805cb2294518858dbf8904cd782, type: 3}
+  playersPerRobber: 4
 --- !u!1 &1137855457
 GameObject:
   m_ObjectHideFlags: 0
