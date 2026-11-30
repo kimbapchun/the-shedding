@@ -928,6 +928,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 40da2dc64e5dd4a48980c61cc4643898, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.UI.HUD.ProfilePortraitHUD
+  portrait: {fileID: 3525327843495391392}
+  rolePortraits:
+  - role: 1
+    sprite: {fileID: 21300000, guid: e34ce6ee18913448ea1d087862b2db0e, type: 3}
+  - role: 2
+    sprite: {fileID: 21300000, guid: 166963d56c93a480c8b62cd4c647814a, type: 3}
+  - role: 3
+    sprite: {fileID: 21300000, guid: 76b04306debbc44499c660d86a817c91, type: 3}
+  - role: 4
+    sprite: {fileID: 21300000, guid: 57ea72170c25b4f36afb4667164d8b8c, type: 3}
+  - role: 5
+    sprite: {fileID: 21300000, guid: 57ea72170c25b4f36afb4667164d8b8c, type: 3}
+  leftSegment: {fileID: 2860314059430342355}
+  rightSegment: {fileID: 9124413752094857897}
+  centerSegments:
+  - {fileID: 927746701235178395}
+  leftFull: {fileID: 21300000, guid: 9f8267a7bcedd4aaabbc1021fb2a1e5e, type: 3}
+  leftEmpty: {fileID: 21300000, guid: ed8d3d4ec14e94ec9afd371c4019e6dc, type: 3}
+  centerFull: {fileID: 21300000, guid: f3b27f81c67fb42f2ae3156f11564e7d, type: 3}
+  centerEmpty: {fileID: 21300000, guid: a6651958c9c9d4053897868a585fbee1, type: 3}
+  rightFull: {fileID: 21300000, guid: 29ceeba247bca4ebeb06ea541d60e1da, type: 3}
+  rightEmpty: {fileID: 21300000, guid: a4cf2d81edb7d4bcd8d5d9e48e05de3a, type: 3}
+  statusIcon: {fileID: 0}
+  statusSprites: []
+  deadPortraitTint: {r: 0.4, g: 0.4, b: 0.4, a: 1}
 --- !u!1 &1853853874196144026
 GameObject:
   m_ObjectHideFlags: 0
