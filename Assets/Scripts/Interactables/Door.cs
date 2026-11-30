@@ -83,7 +83,6 @@ namespace TheShedding.Interactables
             if (IsOpen == open) return;
             IsOpen = open;
             col.isTrigger = open;
-            Debug.Log($"[Door] '{name}' SetOpen({open}) — pos={transform.position} scale={transform.localScale}", this);
         }
     }
 }
