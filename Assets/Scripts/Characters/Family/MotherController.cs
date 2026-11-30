@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System;
+using TheShedding.GameManagement;
 using TheShedding.InventorySystem;
 using TheShedding.Items;
 using UnityEngine;
@@ -9,6 +10,8 @@ namespace TheShedding.Characters
     [RequireComponent(typeof(Inventory))]
     public sealed class MotherController : FamilyController, IInventoryOwner
     {
+        public override Role Role => Role.Mother;
+
         [Header("Mother Attack")]
         [SerializeField] private float attackRange = 1.0f;
         [SerializeField] private LayerMask attackTargetLayer;

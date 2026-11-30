@@ -1,10 +1,13 @@
 using System.Collections.Generic;
+using TheShedding.GameManagement;
 using UnityEngine;
 
 namespace TheShedding.Characters
 {
     public sealed class DogController : FamilyController
     {
+        public override Role Role => Role.Dog;
+
         [Header("Bite Attack")]
         [SerializeField] private float biteRange = 0.9f;
         [SerializeField] private LayerMask attackTargetLayer;

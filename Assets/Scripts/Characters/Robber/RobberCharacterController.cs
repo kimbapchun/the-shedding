@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TheShedding.GameManagement;
 using TheShedding.InventorySystem;
 using TheShedding.Items;
 using UnityEngine;
@@ -9,6 +10,8 @@ namespace TheShedding.Characters
     [RequireComponent(typeof(Inventory))]
     public sealed class RobberCharacterController : RobberController, IInventoryOwner
     {
+        public override Role Role => Role.Robber;
+
         [Header("Flashlight")]
         [SerializeField] private float flashRange = 5f;
         [SerializeField] private float flashStunDuration = 2f;
