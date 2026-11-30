@@ -1107,6 +1107,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eb5645eef76b942ee9d72570821168f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.UI.HUD.InventoryHUD
+  itemDatabase: {fileID: 11400000, guid: 725ac3f5459264a5884f06e6f2d48ca3, type: 2}
+  slots:
+  - root: {fileID: 6885267404457651231}
+    icon: {fileID: 3031670809257289139}
+    bg: {fileID: 2384218206696659230}
+  - root: {fileID: 8996733636180624133}
+    icon: {fileID: 4473510678965647019}
+    bg: {fileID: 2327132468864626871}
+  - root: {fileID: 1542115937598892297}
+    icon: {fileID: 590909745569098366}
+    bg: {fileID: 244417671565523590}
+  - root: {fileID: 5619578066443445715}
+    icon: {fileID: 9062508032949594268}
+    bg: {fileID: 2340802499048312826}
+  - root: {fileID: 4609303342061315827}
+    icon: {fileID: 8805017619942226985}
+    bg: {fileID: 926390685996124125}
+  unselectedBgSprite: {fileID: 21300000, guid: f4afda208f07b48afac0eaeffd42c1c5, type: 3}
+  selectedBgSprite: {fileID: 21300000, guid: 691e5a9dc335f417fa67bc6e99f982f4, type: 3}
 --- !u!1 &3193553713128806702
 GameObject:
   m_ObjectHideFlags: 0

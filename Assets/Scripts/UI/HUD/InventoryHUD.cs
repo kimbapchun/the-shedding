@@ -1,19 +1,30 @@
+using System;
 using TheShedding.InventorySystem;
+using TheShedding.Items;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace TheShedding.UI.HUD
 {
     /// <summary>
-    /// 인벤토리 슬롯 표시 HUD. Inventory의 이벤트에만 반응하여 렌더하고, 상태는 들고 있지 않는다.
-    ///
-    /// 바인딩 포인트:
-    ///  - Inventory.OnItemAdded(id, index)
-    ///  - Inventory.OnItemRemoved(id, index)
-    ///  - Inventory.OnSelectedItemChanged(id)
-    /// 아이콘 조회는 ItemDatabase를 사용한다.
+    /// 인벤토리 슬롯 표시 HUD. 슬롯 Icon 교체 + 선택 Bg Sprite 토글.
+    /// Capacity를 초과하는 슬롯은 SetActive(false)로 숨겨 Horizontal Layout Group이 자동 재배치한다.
     /// </summary>
     public class InventoryHUD : MonoBehaviour
     {
+        [Header("Database")]
+        [SerializeField] private ItemDatabase itemDatabase;
+
+        [Header("Slots")]
+        [Tooltip("Hierarchy 순서대로. Inventory.Capacity를 초과하는 슬롯은 자동으로 숨긴다.")]
+        [SerializeField] private SlotView[] slots;
+
+        [Header("Selection Background")]
+        [Tooltip("선택되지 않은 슬롯의 Bg Sprite (예: Inventory_Bg_01).")]
+        [SerializeField] private Sprite unselectedBgSprite;
+        [Tooltip("선택된 슬롯의 Bg Sprite (예: Inventory_Bg_02).")]
+        [SerializeField] private Sprite selectedBgSprite;
+
         private Inventory boundInventory;
 
         public void Bind(Inventory inventory)
@@ -26,20 +37,88 @@ namespace TheShedding.UI.HUD
             boundInventory.OnItemRemoved += HandleItemRemoved;
             boundInventory.OnSelectedItemChanged += HandleSelectionChanged;
 
-            // TODO: 초기 스냅샷으로 슬롯 재구성
+            RefreshSlots();
         }
 
         public void Unbind()
         {
-            if (boundInventory == null) return;
-            boundInventory.OnItemAdded -= HandleItemAdded;
-            boundInventory.OnItemRemoved -= HandleItemRemoved;
-            boundInventory.OnSelectedItemChanged -= HandleSelectionChanged;
-            boundInventory = null;
+            if (boundInventory != null)
+            {
+                boundInventory.OnItemAdded -= HandleItemAdded;
+                boundInventory.OnItemRemoved -= HandleItemRemoved;
+                boundInventory.OnSelectedItemChanged -= HandleSelectionChanged;
+                boundInventory = null;
+            }
+            ClearAllSlots();
         }
 
-        private void HandleItemAdded(int id, int index) { /* TODO */ }
-        private void HandleItemRemoved(int id, int index) { /* TODO */ }
-        private void HandleSelectionChanged(int id) { /* TODO */ }
+        private void HandleItemAdded(int id, int index) => RefreshSlots();
+        private void HandleItemRemoved(int id, int index) => RefreshSlots();
+        private void HandleSelectionChanged(int id) => RefreshSelection();
+
+        private void RefreshSlots()
+        {
+            if (boundInventory == null || slots == null) return;
+            int capacity = boundInventory.Capacity;
+            int count = boundInventory.Count;
+
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var slot = slots[i];
+
+                bool active = i < capacity;
+                if (slot.root != null) slot.root.SetActive(active);
+                if (!active) continue;
+
+                if (i < count)
+                {
+                    int id = boundInventory.ItemIds[i];
+                    var data = itemDatabase != null ? itemDatabase.Get(id) : null;
+                    SetIcon(slot, data != null ? data.icon : null);
+                }
+                else
+                {
+                    SetIcon(slot, null);
+                }
+            }
+            RefreshSelection();
+        }
+
+        private void RefreshSelection()
+        {
+            if (boundInventory == null || slots == null) return;
+            int selectedIndex = boundInventory.SelectedIndex;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var bg = slots[i].bg;
+                if (bg == null) continue;
+                bg.sprite = (i == selectedIndex) ? selectedBgSprite : unselectedBgSprite;
+            }
+        }
+
+        private void SetIcon(SlotView slot, Sprite sprite)
+        {
+            if (slot.icon == null) return;
+            slot.icon.sprite = sprite;
+            slot.icon.enabled = sprite != null;
+        }
+
+        private void ClearAllSlots()
+        {
+            if (slots == null) return;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                SetIcon(slots[i], null);
+                if (slots[i].bg != null) slots[i].bg.sprite = unselectedBgSprite;
+            }
+        }
+
+        [Serializable]
+        private struct SlotView
+        {
+            public GameObject root;
+            public Image icon;
+            public Image bg;
+        }
     }
 }
