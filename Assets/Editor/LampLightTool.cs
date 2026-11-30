@@ -65,6 +65,56 @@ public static class LampLightTool
         finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
     }
 
+    // 램프 외의 빛(환경광·하늘·해)을 밤 분위기로 낮춘다.
+    [MenuItem("Tools/Lighting/Apply Night Mood")]
+    static void NightMood()
+    {
+        var scene = SceneManager.GetSceneByPath(ScenePath);
+        bool opened = !scene.isLoaded;
+        if (opened) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+        var prevActive = SceneManager.GetActiveScene();
+        try
+        {
+            // RenderSettings는 활성 씬 기준이라 대상 씬을 활성화해야 한다.
+            SceneManager.SetActiveScene(scene);
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.06f, 0.065f, 0.09f);
+            RenderSettings.ambientEquatorColor = new Color(0.035f, 0.035f, 0.045f);
+            RenderSettings.ambientGroundColor = new Color(0.012f, 0.012f, 0.015f);
+            RenderSettings.reflectionIntensity = 0.25f;
+            RenderSettings.skybox = null;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Exponential;
+            RenderSettings.fogColor = new Color(0.02f, 0.022f, 0.03f);
+            RenderSettings.fogDensity = 0.015f;
+
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                if (root.TryGetComponent(out Light sun) && sun.type == LightType.Directional)
+                {
+                    sun.intensity = 0.15f;
+                    sun.color = new Color(0.55f, 0.65f, 0.85f);
+                    RenderSettings.sun = sun;
+                }
+                if (root.TryGetComponent(out Camera cam))
+                {
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = RenderSettings.fogColor;
+                }
+            }
+            DynamicGI.UpdateEnvironment();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[LampLight] night mood applied");
+        }
+        finally
+        {
+            if (prevActive.IsValid() && prevActive != scene) SceneManager.SetActiveScene(prevActive);
+            if (opened) EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
     [MenuItem("Tools/Lighting/Render Preview Shots")]
     static void Preview()
     {
@@ -80,10 +130,15 @@ public static class LampLightTool
                 ("bedroom2f", new Vector3(-12f, 5f, -1f), new Vector3(-8f, 4f, -6f)),
                 ("dress2f", new Vector3(-24f, 5f, -16f), new Vector3(-28f, 4f, -22f)),
             };
+            var prevActive = SceneManager.GetActiveScene();
+            SceneManager.SetActiveScene(scene);
+            DynamicGI.UpdateEnvironment();
             var camGo = new GameObject("PreviewCam");
             SceneManager.MoveGameObjectToScene(camGo, scene);
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 70f;
+            var main = scene.GetRootGameObjects().Select(g => g.GetComponent<Camera>()).FirstOrDefault(c => c != null);
+            if (main != null) { cam.clearFlags = main.clearFlags; cam.backgroundColor = main.backgroundColor; }
             var rt = new RenderTexture(960, 540, 24);
             cam.targetTexture = rt;
             Directory.CreateDirectory("Temp/LightPreview");
@@ -103,6 +158,7 @@ public static class LampLightTool
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);
             Object.DestroyImmediate(camGo);
+            if (prevActive.IsValid() && prevActive != scene) SceneManager.SetActiveScene(prevActive);
             Debug.Log("[LampLight] preview saved");
         }
         finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
