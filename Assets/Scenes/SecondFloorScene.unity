@@ -1392,7 +1392,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0766dec781415452baf8932231ab1253, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.Interactables.Door
-  isOpenParameter: isOpen
+  openProgressParameter: openProgress
 --- !u!95 &162291585
 Animator:
   serializedVersion: 7
@@ -8199,7 +8199,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0766dec781415452baf8932231ab1253, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.Interactables.Door
-  isOpenParameter: isOpen
+  openProgressParameter: openProgress
 --- !u!95 &229486673
 Animator:
   serializedVersion: 7
@@ -33552,7 +33552,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0766dec781415452baf8932231ab1253, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.Interactables.Door
-  isOpenParameter: isOpen
+  openProgressParameter: openProgress
 --- !u!95 &1317347191
 Animator:
   serializedVersion: 7
@@ -34138,7 +34138,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0766dec781415452baf8932231ab1253, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.Interactables.Door
-  isOpenParameter: isOpen
+  openProgressParameter: openProgress
 --- !u!95 &1365268328
 Animator:
   serializedVersion: 7
@@ -61165,7 +61165,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0766dec781415452baf8932231ab1253, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.Interactables.Door
-  isOpenParameter: isOpen
+  openProgressParameter: openProgress
 --- !u!95 &2133214510
 Animator:
   serializedVersion: 7
