@@ -18,7 +18,11 @@ namespace TheShedding.Interactables
 
         public bool IsOpen { get; private set; }
 
-        /// <summary>서버 쪽 Door에서 상태가 바뀔 때 발행. 어댑터가 NetworkVariable에 기록.</summary>
+        /// <summary>
+        /// 입력(<see cref="Interact"/>)으로 토글된 시점에만 발행. <see cref="SetOpen"/>은 조용한
+        /// 상태 적용이므로 어댑터의 NetworkVariable 콜백에서 호출돼도 이벤트가 재발행되지 않는다.
+        /// 어댑터는 이 이벤트를 구독해 NetworkVariable에 기록한다.
+        /// </summary>
         public event Action<bool> OnToggled;
 
         private Animator animator;
@@ -46,6 +50,7 @@ namespace TheShedding.Interactables
         public void Interact(BaseCharacterController interactor)
         {
             SetOpen(!IsOpen);
+            OnToggled?.Invoke(IsOpen);
         }
 
         public string GetInteractPrompt(BaseCharacterController interactor)
@@ -54,7 +59,8 @@ namespace TheShedding.Interactables
         // ── 상태 적용 ─────────────────────────────────────────────────────
 
         /// <summary>
-        /// 열림/닫힘을 적용한다. 어댑터의 NetworkVariable 콜백에서도 이 메서드를 호출해 클라에 반영한다.
+        /// 상태를 적용한다. 이벤트는 발행하지 않는 조용한 setter — 입력 경로(<see cref="Interact"/>)와
+        /// 어댑터의 NetworkVariable 콜백에서 공통으로 사용한다.
         /// 콜라이더는 열림 중에는 isTrigger=true로 바뀌어 통과 가능하지만, 닫기 상호작용은 여전히 감지된다.
         /// </summary>
         public void SetOpen(bool open)
@@ -63,7 +69,6 @@ namespace TheShedding.Interactables
             IsOpen = open;
             animator.SetBool(isOpenHash, open);
             col.isTrigger = open;
-            OnToggled?.Invoke(open);
             Debug.Log($"[Door] '{name}' SetOpen({open}) — pos={transform.position} scale={transform.localScale}", this);
         }
     }
