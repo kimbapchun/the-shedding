@@ -63,7 +63,9 @@ namespace TheShedding.Characters
         public override void OnSkillInput()
         {
             if (!CanAct()) return;
+            if (!IsSkillReady) return;
             IsFlashlightOn = !IsFlashlightOn;
+            StartSkillCooldown();
         }
 
         public void UseHealItem()

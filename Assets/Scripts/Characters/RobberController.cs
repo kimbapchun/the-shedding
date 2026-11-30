@@ -7,7 +7,21 @@ namespace TheShedding.Characters
         [Header("KnockedDown Recovery")]
         [SerializeField] private float struggleGaugeMax = 100f;
 
+        [Header("Skill")]
+        [SerializeField] protected float skillCooldownDuration = 3f;
+
         private float struggleGauge;
+        protected float skillCooldownEndTime;
+
+        protected bool IsSkillReady => Time.time >= skillCooldownEndTime;
+
+        public float SkillCooldownEndTime => skillCooldownEndTime;
+        public float SkillCooldownDuration => skillCooldownDuration;
+
+        protected virtual void StartSkillCooldown()
+        {
+            skillCooldownEndTime = Time.time + skillCooldownDuration;
+        }
 
         // ── 이동 (KnockedDown 중 차단) ────────────────────────────────────
 
