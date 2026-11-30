@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -10,6 +11,7 @@ public static class MapOptimizeTool
 {
     const string ScenePath = "Assets/Scenes/InGameScene.unity";
     const float MinOccluderSize = 2f;
+    const string BakedRoot = "Assets/BakedData";
     static readonly string[] MovingNames = { "Door", "Drawer" };
 
     static readonly (string name, Vector3 pos, Vector3 look)[] Shots =
@@ -98,7 +100,13 @@ public static class MapOptimizeTool
         var house = scene.GetRootGameObjects().First(g => g.name == "House");
         foreach (var r in house.GetComponentsInChildren<Renderer>(true))
         {
-            if (IsMoving(r.transform)) { skipped++; continue; }
+            if (IsMoving(r.transform))
+            {
+                GameObjectUtility.SetStaticEditorFlags(r.gameObject, GameObjectUtility.GetStaticEditorFlags(r.gameObject)
+                    & ~(StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic));
+                skipped++;
+                continue;
+            }
             var flags = GameObjectUtility.GetStaticEditorFlags(r.gameObject) | StaticEditorFlags.OccludeeStatic;
             occludees++;
             var size = r.bounds.size;
@@ -119,6 +127,35 @@ public static class MapOptimizeTool
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log($"[Optimize] shadowsOff={shadowsOff} occluders={occluders} occludees={occludees} skippedMoving={skipped} bake={(baked ? "ok" : "FAILED")} in {sw.Elapsed.TotalSeconds:F0}s");
+        MoveBakedData(scene);
+    }
+
+    // Unity는 베이크 결과를 씬 옆 같은 이름 폴더에 만든다. 씬 폴더에는 씬만 두려고 BakedData로 옮긴다.
+    // MoveAsset은 GUID를 유지하므로 씬의 참조는 끊기지 않는다.
+    [MenuItem("Tools/Optimize/Move Baked Data")]
+    static void MoveBakedDataMenu() => MoveBakedData(SceneManager.GetSceneByPath(ScenePath));
+
+    static void MoveBakedData(Scene scene)
+    {
+        string srcFolder = Path.ChangeExtension(scene.path, null);
+        string dstFolder = $"{BakedRoot}/{scene.name}";
+        if (!AssetDatabase.IsValidFolder(srcFolder)) return;
+
+        if (!AssetDatabase.IsValidFolder(BakedRoot)) AssetDatabase.CreateFolder("Assets", "BakedData");
+        if (!AssetDatabase.IsValidFolder(dstFolder)) AssetDatabase.CreateFolder(BakedRoot, scene.name);
+
+        foreach (var guid in AssetDatabase.FindAssets("", new[] { srcFolder }))
+        {
+            string src = AssetDatabase.GUIDToAssetPath(guid);
+            if (AssetDatabase.IsValidFolder(src)) continue;
+            string dst = $"{dstFolder}/{Path.GetFileName(src)}";
+            if (src == dst) continue;
+            if (AssetDatabase.LoadMainAssetAtPath(dst) != null) AssetDatabase.DeleteAsset(dst);
+            string err = AssetDatabase.MoveAsset(src, dst);
+            Debug.Log(string.IsNullOrEmpty(err) ? $"[Optimize] moved {src} -> {dst}" : $"[Optimize] move failed {src}: {err}");
+        }
+        if (AssetDatabase.FindAssets("", new[] { srcFolder }).Length == 0) AssetDatabase.DeleteAsset(srcFolder);
+        AssetDatabase.SaveAssets();
     }
 
     static bool IsMoving(Transform t)
@@ -127,6 +164,7 @@ public static class MapOptimizeTool
         {
             if (MovingNames.Any(n => p.name.Contains(n))) return true;
             if (p.GetComponent<Rigidbody>() != null || p.GetComponent<Animator>() != null) return true;
+            if (p.GetComponent<TheShedding.Characters.IInteractable>() != null) return true;
         }
         return false;
     }
