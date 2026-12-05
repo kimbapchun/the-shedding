@@ -1,4 +1,5 @@
 using System;
+using TheShedding.GameManagement;
 using TheShedding.InventorySystem;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -30,6 +31,9 @@ namespace TheShedding.Characters
         [SerializeField] protected LayerMask interactableLayer;
 
         // ── 런타임 상태 ──────────────────────────────────────────────────
+
+        public abstract Role Role { get; }
+        public int MaxLifeSegments => maxLifeSegments;
 
         public bool NetworkSimulation { get; set; }
         public bool IsActionAllowed => CanAct();

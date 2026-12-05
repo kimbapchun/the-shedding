@@ -1,10 +1,13 @@
 using System.Collections.Generic;
+using TheShedding.GameManagement;
 using UnityEngine;
 
 namespace TheShedding.Characters
 {
     public sealed class FatherController : FamilyController
     {
+        public override Role Role => Role.Father;
+
         [Header("Father Attack")]
         [SerializeField] private float attackRange = 1.5f;
         [SerializeField] private LayerMask attackTargetLayer;
