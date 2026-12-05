@@ -12,7 +12,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Lobby.unity
     guid: e86edb8e928d44f00bb704eff5814f7e
   - enabled: 1
-    path: Assets/Scenes/FirstFloorScene.unity
+    path: Assets/Scenes/InGameScene.unity
     guid: 63d59ba3978a34fa58ef3172d5c69f6f
   - enabled: 1
     path: Assets/Scenes/SecondFloorScene.unity
