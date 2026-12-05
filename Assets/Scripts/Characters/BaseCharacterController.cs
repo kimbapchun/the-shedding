@@ -117,6 +117,7 @@ namespace TheShedding.Characters
 
         // ── 물리 버퍼 (NonAlloc) ─────────────────────────────────────────
         private static readonly Collider[] InteractBuffer = new Collider[8];
+        private static readonly RaycastHit[] GroundHitBuffer = new RaycastHit[8];
 
         // ── Unity 생명주기 ────────────────────────────────────────────────
 
@@ -247,12 +248,23 @@ namespace TheShedding.Characters
             if (bodyCollider == null) return false;
 
             Bounds b = bodyCollider.bounds;
-            if (!Physics.Raycast(b.center, Vector3.down, out RaycastHit hit, b.extents.y * (1f + SlopeCheckExtraRatio),
-                    ~0, QueryTriggerInteraction.Ignore))
-                return false;
+            int mask = ~LayerMask.GetMask("Player", "Interactable");
+            int count = Physics.RaycastNonAlloc(b.center, Vector3.down, GroundHitBuffer,
+                b.extents.y * (1f + SlopeCheckExtraRatio), mask, QueryTriggerInteraction.Ignore);
 
-            normal = hit.normal;
-            return true;
+            float closest = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = GroundHitBuffer[i];
+                // 캐릭터 캡슐(자신·타인) 노멀 무시
+                if (hit.collider.attachedRigidbody != null) continue;
+                if (hit.distance >= closest) continue;
+                closest = hit.distance;
+                normal = hit.normal;
+                found = true;
+            }
+            return found;
         }
 
         private Vector3 GetMoveDirection(Vector2 input)
