@@ -27,6 +27,11 @@ namespace TheShedding.Characters
         protected bool IsAttackReady => Time.time >= attackCooldownEndTime;
         protected bool IsSkillReady  => Time.time >= skillCooldownEndTime;
 
+        public float AttackCooldownEndTime  => attackCooldownEndTime;
+        public float SkillCooldownEndTime   => skillCooldownEndTime;
+        public float AttackCooldownDuration => attackCooldownDuration;
+        public float SkillCooldownDuration  => skillCooldownDuration;
+
         public float FlashlightStunEndTime => stunEndTime;
 
         public void SynchronizeFlashlightStun(float remaining)

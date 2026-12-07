@@ -1,3 +1,4 @@
+using TheShedding.GameManagement;
 using TheShedding.InventorySystem;
 using TheShedding.Items;
 using UnityEngine;
@@ -7,6 +8,8 @@ namespace TheShedding.Characters
     [RequireComponent(typeof(Inventory))]
     public sealed class BabyController : FamilyController, IInventoryOwner
     {
+        public override Role Role => Role.Baby;
+
         [Header("Steal")]
         [SerializeField] private float stealRange = 0.8f;
         [SerializeField] private LayerMask stealTargetLayer;

@@ -49,6 +49,8 @@ namespace TheShedding.GameManagement
 
         public int StolenCount { get; private set; }
 
+        public int StolenCountGoal => stolenCountGoal;
+
         public IReadOnlyCollection<string> RegisteredPlayerIds => registeredPlayerIds;
 
         // ── 이벤트 (어댑터가 구독해 NetworkVariable에 반영) ──────────────
