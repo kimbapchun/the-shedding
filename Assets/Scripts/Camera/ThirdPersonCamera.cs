@@ -67,7 +67,7 @@ namespace TheShedding
         private void Start()
         {
             if (target == null)
-                target = FindObjectOfType<BaseCharacterController>();
+                target = FindAnyObjectByType<BaseCharacterController>();
 
             if (lookAction == null && target != null)
             {

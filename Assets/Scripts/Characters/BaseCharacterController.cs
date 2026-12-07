@@ -97,10 +97,15 @@ namespace TheShedding.Characters
         protected Rigidbody rb;
         protected Animator animator;
         private Camera cam;
+        private Collider bodyCollider;
 
         // ── 상수 ─────────────────────────────────────────────────────────
 
         private const float BleedSpeedMultiplier = 0.5f;
+        private const float SlopeCheckExtraRatio = 0.7f;
+        private const float MinSlopeAngle = 2f;
+        private const float MaxSlopeAngle = 60f;
+        private const float CeilingSkin = 0.02f;
 
         // ── 애니메이터 파라미터 해시 ──────────────────────────────────────
 
@@ -116,6 +121,7 @@ namespace TheShedding.Characters
 
         // ── 물리 버퍼 (NonAlloc) ─────────────────────────────────────────
         private static readonly Collider[] InteractBuffer = new Collider[8];
+        private static readonly RaycastHit[] GroundHitBuffer = new RaycastHit[8];
 
         // ── Unity 생명주기 ────────────────────────────────────────────────
 
@@ -124,6 +130,7 @@ namespace TheShedding.Characters
             rb = GetComponent<Rigidbody>();
             animator = GetComponent<Animator>();
             cam = Camera.main;
+            bodyCollider = GetComponent<CapsuleCollider>();
 
             rb.constraints = RigidbodyConstraints.FreezeRotation;
 
@@ -156,8 +163,13 @@ namespace TheShedding.Characters
 
             if (isJumping)
             {
+                float dy = animator.deltaPosition.y;
+                // MovePosition은 충돌을 무시하므로 얇은 천장을 뚫지 않게 미리 막는다.
+                if (dy > 0f && rb.SweepTest(Vector3.up, out RaycastHit ceiling, dy + CeilingSkin, QueryTriggerInteraction.Ignore))
+                    dy = Mathf.Max(0f, ceiling.distance - CeilingSkin);
+
                 Vector3 pos = rb.position;
-                pos.y += animator.deltaPosition.y;
+                pos.y += dy;
                 rb.MovePosition(pos);
             }
         }
@@ -199,7 +211,25 @@ namespace TheShedding.Characters
 
             Vector3 moveDir  = GetMoveDirection(input);
             Vector3 velocity = moveDir * moveSpeed * multiplier;
-            velocity.y = rb.linearVelocity.y;
+            if (!wasJumping && TryGetGroundNormal(out Vector3 groundNormal))
+            {
+                float angle = Vector3.Angle(groundNormal, Vector3.up);
+                if (angle >= MinSlopeAngle && angle <= MaxSlopeAngle)
+                {
+                    // 경사면을 따라 이동하고 중력을 상쇄해 멈춰 있을 때 미끄러지지 않게 한다.
+                    velocity = Vector3.ProjectOnPlane(velocity, groundNormal);
+                    rb.AddForce(-Physics.gravity, ForceMode.Acceleration);
+                }
+                else
+                {
+                    // 경사로 끝에서 평지로 넘어갈 때 남은 상승 속도로 튀어 오르지 않게 한다.
+                    velocity.y = Mathf.Min(rb.linearVelocity.y, 0f);
+                }
+            }
+            else
+            {
+                velocity.y = rb.linearVelocity.y;
+            }
             rb.linearVelocity = velocity;
 
             if (animator != null)
@@ -214,6 +244,31 @@ namespace TheShedding.Characters
                 Quaternion toRotation = Quaternion.LookRotation(moveDir, Vector3.up);
                 transform.rotation = Quaternion.Lerp(transform.rotation, toRotation, turnSpeed * Time.deltaTime);
             }
+        }
+
+        private bool TryGetGroundNormal(out Vector3 normal)
+        {
+            normal = Vector3.up;
+            if (bodyCollider == null) return false;
+
+            Bounds b = bodyCollider.bounds;
+            int mask = ~LayerMask.GetMask("Player", "Interactable");
+            int count = Physics.RaycastNonAlloc(b.center, Vector3.down, GroundHitBuffer,
+                b.extents.y * (1f + SlopeCheckExtraRatio), mask, QueryTriggerInteraction.Ignore);
+
+            float closest = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = GroundHitBuffer[i];
+                // 캐릭터 캡슐(자신·타인) 노멀 무시
+                if (hit.collider.attachedRigidbody != null) continue;
+                if (hit.distance >= closest) continue;
+                closest = hit.distance;
+                normal = hit.normal;
+                found = true;
+            }
+            return found;
         }
 
         private Vector3 GetMoveDirection(Vector2 input)

@@ -293,6 +293,7 @@ MonoBehaviour:
     m_Bits: 128
   attackCooldownDuration: 1
   skillCooldownDuration: 3
+  flashlightImmunityDuration: 3
   attackRange: 1
   attackTargetLayer:
     serializedVersion: 2
@@ -351,7 +352,7 @@ CapsuleCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8994223783213773139}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 82a7b86af18b2497781cd8ee88fab577, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -363,10 +364,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 1
+  m_Radius: 0.75696325
+  m_Height: 3.2135248
   m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Center: {x: 0, y: 1.5705047, z: -0.25696325}
 --- !u!114 &1440584405194053246
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -614,6 +615,6 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a2dc663563a545a5908dc7509aa09e78, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.NetworkCharacterState
   ShowTopMostFoldoutHeaderGroup: 1
