@@ -39,10 +39,30 @@ namespace TheShedding.UI.HUD
 
         private BaseCharacterController boundCharacter;
 
+        // 양자화된 마지막 표시값. 같으면 TMP 세팅 자체를 생략해 GC를 피한다.
+        private int lastRemainingQuantum = int.MinValue;
+        // remainingDecimals로부터 유도되는 캐시 — Awake/OnValidate에서 갱신.
+        private string remainingTmpFormat = "{0:1}";
+        private float remainingQuantumScale = 10f;
+
+        private void Awake() => BuildRemainingFormat();
+
+#if UNITY_EDITOR
+        private void OnValidate() => BuildRemainingFormat();
+#endif
+
+        private void BuildRemainingFormat()
+        {
+            int decimals = Mathf.Max(0, remainingDecimals);
+            remainingTmpFormat = decimals <= 0 ? "{0}" : "{0:" + decimals + "}";
+            remainingQuantumScale = decimals <= 0 ? 1f : Mathf.Pow(10f, decimals);
+        }
+
         public void Bind(BaseCharacterController character)
         {
             boundCharacter = character;
             if (boundCharacter != null) ApplySkillIcon(boundCharacter.Role);
+            lastRemainingQuantum = int.MinValue;
             Render();
         }
 
@@ -51,6 +71,7 @@ namespace TheShedding.UI.HUD
             boundCharacter = null;
             if (cooldownOverlay != null) cooldownOverlay.fillAmount = 0f;
             if (remainingText != null) remainingText.text = string.Empty;
+            lastRemainingQuantum = int.MinValue;
         }
 
         private void Update()
@@ -66,7 +87,7 @@ namespace TheShedding.UI.HUD
             if (!TryGetCooldown(out float endTime, out float duration) || duration <= 0f)
             {
                 cooldownOverlay.fillAmount = 0f;
-                if (remainingText != null) remainingText.text = string.Empty;
+                ClearRemainingText();
                 return;
             }
 
@@ -74,9 +95,26 @@ namespace TheShedding.UI.HUD
             cooldownOverlay.fillAmount = Mathf.Clamp01(remaining / duration);
 
             if (remainingText == null) return;
-            remainingText.text = remaining < hideRemainingBelow
-                ? string.Empty
-                : remaining.ToString("F" + remainingDecimals);
+
+            if (remaining < hideRemainingBelow)
+            {
+                ClearRemainingText();
+                return;
+            }
+
+            // 소수 자리에 맞춰 양자화. 같은 틱이면 TMP 호출 생략.
+            int quantum = Mathf.FloorToInt(remaining * remainingQuantumScale);
+            if (quantum == lastRemainingQuantum) return;
+            lastRemainingQuantum = quantum;
+            remainingText.SetText(remainingTmpFormat, remaining);
+        }
+
+        private void ClearRemainingText()
+        {
+            if (remainingText == null) return;
+            if (lastRemainingQuantum == int.MinValue) return;
+            remainingText.text = string.Empty;
+            lastRemainingQuantum = int.MinValue;
         }
 
         private void ApplySkillIcon(Role role)

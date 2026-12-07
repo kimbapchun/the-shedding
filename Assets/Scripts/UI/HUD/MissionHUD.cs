@@ -25,6 +25,10 @@ namespace TheShedding.UI.HUD
 
         private GameManager boundGameManager;
 
+        // 1초 단위로 양자화된 마지막 표시값. 같으면 TMP 세팅 자체를 생략해 GC를 피한다.
+        private int lastMinutes = -1;
+        private int lastSeconds = -1;
+
         public void Bind(GameManager gameManager)
         {
             Unbind();
@@ -66,26 +70,39 @@ namespace TheShedding.UI.HUD
             switch (boundGameManager.State)
             {
                 case GameState.Waiting:
-                    timerText.text = waitingLabel;
+                    SetTimerLabel(waitingLabel);
                     return;
                 case GameState.FamilyWin:
-                    timerText.text = familyWinLabel;
+                    SetTimerLabel(familyWinLabel);
                     return;
                 case GameState.RobberWin:
-                    timerText.text = robberWinLabel;
+                    SetTimerLabel(robberWinLabel);
                     return;
             }
 
             float remaining = Mathf.Max(0f, boundGameManager.RoundEndTime - Time.time);
             int minutes = Mathf.FloorToInt(remaining / 60f);
             int seconds = Mathf.FloorToInt(remaining % 60f);
-            timerText.text = string.Format(timerFormat, minutes, seconds);
+
+            if (minutes == lastMinutes && seconds == lastSeconds) return;
+            lastMinutes = minutes;
+            lastSeconds = seconds;
+            // TMP SetText는 내부 char 버퍼로 포맷하므로 string.Format과 달리 할당이 없다.
+            timerText.SetText(timerFormat, minutes, seconds);
+        }
+
+        private void SetTimerLabel(string label)
+        {
+            // 라벨은 상태 전이 때만 바뀌므로 문자열 비교로 중복 세팅만 피한다.
+            if (timerText.text != label) timerText.text = label;
+            lastMinutes = -1;
+            lastSeconds = -1;
         }
 
         private void RenderStolenCount(int count)
         {
             if (stolenCountText == null || boundGameManager == null) return;
-            stolenCountText.text = string.Format(stolenCountFormat, count, boundGameManager.StolenCountGoal);
+            stolenCountText.SetText(stolenCountFormat, count, boundGameManager.StolenCountGoal);
         }
     }
 }
