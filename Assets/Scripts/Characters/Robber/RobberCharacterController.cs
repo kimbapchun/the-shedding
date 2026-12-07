@@ -63,8 +63,16 @@ namespace TheShedding.Characters
         public override void OnSkillInput()
         {
             if (!CanAct()) return;
+
+            // 끄기는 쿨타임과 무관하게 자유 — "켰다 바로 끄고 숨기" 플레이 허용.
+            if (IsFlashlightOn)
+            {
+                IsFlashlightOn = false;
+                return;
+            }
+
             if (!IsSkillReady) return;
-            IsFlashlightOn = !IsFlashlightOn;
+            IsFlashlightOn = true;
             StartSkillCooldown();
         }
 
