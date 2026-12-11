@@ -986,6 +986,102 @@ namespace TheShedding.Tests
         }
 
         // ═══════════════════════════════════════════════════════════════════
+        //  Network mirror mode (IsServerAuthoritative + Apply* API)
+        // ═══════════════════════════════════════════════════════════════════
+
+        [Test]
+        public void Apply_methods_reflect_state_and_fire_events_in_mirror_mode()
+        {
+            gm.IsServerAuthoritative = true;
+
+            GameState? seenState = null;
+            float? seenEnd = null;
+            int? seenCount = null;
+            var roleEvents = new List<(string pid, Role role)>();
+            var unassignEvents = new List<(string pid, Role prev)>();
+            gm.OnStateChanged         += s => seenState = s;
+            gm.OnRoundEndTimeChanged  += t => seenEnd = t;
+            gm.OnStolenCountChanged   += c => seenCount = c;
+            gm.OnRoleAssigned         += (pid, r) => roleEvents.Add((pid, r));
+            gm.OnRoleUnassigned       += (pid, prev) => unassignEvents.Add((pid, prev));
+
+            gm.ApplyState(GameState.InProgress);
+            gm.ApplyRoundEndTime(123.5f);
+            gm.ApplyStolenCount(3);
+            gm.ApplyRoleAssigned("p1", Role.Mother);
+            gm.ApplyRoleUnassigned("p1", Role.Mother);
+
+            Assert.AreEqual(GameState.InProgress, gm.State);
+            Assert.AreEqual(GameState.InProgress, seenState);
+            Assert.AreEqual(123.5f, gm.RoundEndTime);
+            Assert.AreEqual(123.5f, seenEnd);
+            Assert.AreEqual(3, gm.StolenCount);
+            Assert.AreEqual(3, seenCount);
+            Assert.AreEqual(1, roleEvents.Count);
+            Assert.AreEqual(("p1", Role.Mother), roleEvents[0]);
+            Assert.AreEqual(1, unassignEvents.Count);
+            Assert.AreEqual(("p1", Role.Mother), unassignEvents[0]);
+            Assert.AreEqual(Role.Unassigned, gm.GetRole("p1"));
+        }
+
+        [Test]
+        public void Apply_methods_are_noop_in_local_mode()
+        {
+            // IsServerAuthoritative=false(기본값) — 미러가 아닌 권위 모드.
+            bool anyEventFired = false;
+            gm.OnStateChanged        += _ => anyEventFired = true;
+            gm.OnRoundEndTimeChanged += _ => anyEventFired = true;
+            gm.OnStolenCountChanged  += _ => anyEventFired = true;
+            gm.OnRoleAssigned        += (pid, role) => anyEventFired = true;
+            gm.OnRoleUnassigned      += (pid, prev) => anyEventFired = true;
+
+            gm.ApplyState(GameState.InProgress);
+            gm.ApplyRoundEndTime(99f);
+            gm.ApplyStolenCount(5);
+            gm.ApplyRoleAssigned("p1", Role.Robber);
+            gm.ApplyRoleUnassigned("p1", Role.Robber);
+
+            Assert.AreEqual(GameState.Waiting, gm.State);
+            Assert.AreEqual(0f, gm.RoundEndTime);
+            Assert.AreEqual(0, gm.StolenCount);
+            Assert.AreEqual(Role.Unassigned, gm.GetRole("p1"));
+            Assert.IsFalse(anyEventFired,
+                "로컬 모드에서 Apply는 상태를 바꾸지도 이벤트를 발행하지도 않아야 한다");
+        }
+
+        [Test]
+        public void Update_is_noop_in_mirror_mode()
+        {
+            // 라운드 진입 + 재접속 유예 큐가 쌓인 상태를 만든다.
+            gm.RegisterPlayer("r1");
+            gm.RegisterPlayer("f1");
+            Assert.IsTrue(gm.TrySelectRole("r1", Role.Robber));
+            Assert.IsTrue(gm.TrySelectRole("f1", Role.Mother));
+            Assert.IsTrue(gm.BeginRound());
+            gm.MarkDisconnected("f1");
+            float roundEnd = gm.RoundEndTime;
+
+            // 데드라인을 과거로 당겨두고 미러 모드로 전환 — 권위 모드였다면 Update에서 만료 처리됨.
+            ForceDisconnectDeadline(gm, "f1", Time.time - 1f);
+            gm.IsServerAuthoritative = true;
+
+            bool stateChanged = false;
+            bool expiredFired = false;
+            gm.OnStateChanged              += _ => stateChanged = true;
+            gm.OnPlayerDisconnectExpired   += _ => expiredFired = true;
+
+            // Update() private 호출 — 가드가 있다면 아무 이벤트도 발행 안 됨.
+            InvokePrivate(gm, "Update");
+
+            Assert.IsFalse(stateChanged, "미러 모드에서는 Update가 상태 전이를 하지 않아야 한다");
+            Assert.IsFalse(expiredFired, "미러 모드에서는 재접속 만료 처리가 꺼져야 한다");
+            Assert.AreEqual(GameState.InProgress, gm.State);
+            Assert.AreEqual(roundEnd, gm.RoundEndTime);
+            Assert.IsTrue(HasDisconnectDeadline(gm, "f1"),
+                "미러 모드에서는 데드라인 딕셔너리가 비워지지 않아야 한다");
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
         //  Helpers
         // ═══════════════════════════════════════════════════════════════════
 

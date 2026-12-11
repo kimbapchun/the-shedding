@@ -36,6 +36,16 @@ namespace TheShedding.GameManagement
                  "이 시간이 지나면 자동 사망 처리된다. 기획 임시값 60초.")]
         [SerializeField, Min(0f)] private float reconnectGraceSeconds = 60f;
 
+        // ── 네트워크 미러 모드 ─────────────────────────────────────────────
+
+        /// <summary>
+        /// true면 이 인스턴스는 서버 상태를 미러링하는 클라이언트 측 모드다.
+        /// <see cref="Update"/>가 꺼지고, 상태 변경은 <c>Apply*</c> 메서드로만 받는다.
+        /// 네트워크 어댑터가 OnNetworkSpawn에서 클라이언트 쪽 인스턴스에만 true로 세팅한다.
+        /// false면 기존대로 이 인스턴스가 자체 권위(로컬/서버)로 돌아간다.
+        /// </summary>
+        public bool IsServerAuthoritative { get; set; }
+
         /// <summary>현재 등록된 플레이어 수에 따른 필수 강도 인원 (올림, 최소 1).</summary>
         public int RequiredRobbers =>
             Mathf.Max(1, Mathf.CeilToInt(registeredPlayerIds.Count / (float)playersPerRobber));
@@ -108,6 +118,10 @@ namespace TheShedding.GameManagement
 
         private void Update()
         {
+            // 미러 모드에서는 어댑터가 NetworkVariable 변화를 Apply*로 밀어넣는다.
+            // 타이머·재접속 만료 처리는 권위 인스턴스(서버)에서만 돌아야 양쪽이 어긋나지 않는다.
+            if (IsServerAuthoritative) return;
+
             if (State != GameState.InProgress) return;
 
             // 재접속 유예 만료 처리 — 승패 상태로 전이할 수 있으니 라운드 타임아웃 체크보다 먼저.
@@ -384,6 +398,48 @@ namespace TheShedding.GameManagement
             foreach (var r in rolesByPlayer.Values)
                 if (r != Role.Robber) count++;
             return count;
+        }
+
+        // ── 네트워크 미러 Apply 경로 (어댑터가 클라이언트 쪽에서 호출) ────
+        // 서버가 이미 권위 판정을 내리고 발행한 상태 변화를 "그대로 재생"만 한다.
+        // Waiting/InProgress 조건이나 캐퍼시티 체크를 다시 하지 않는다 — 서버가 했으니까.
+        // 로컬/서버 모드(IsServerAuthoritative=false)에서는 조용히 노옵.
+
+        public void ApplyState(GameState value)
+        {
+            if (!IsServerAuthoritative) return;
+            SetState(value);
+        }
+
+        public void ApplyRoundEndTime(float value)
+        {
+            if (!IsServerAuthoritative) return;
+            SetRoundEndTime(value);
+        }
+
+        public void ApplyStolenCount(int value)
+        {
+            if (!IsServerAuthoritative) return;
+            SetStolenCount(value);
+        }
+
+        public void ApplyRoleAssigned(string playerId, Role role)
+        {
+            if (!IsServerAuthoritative) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            if (role == Role.Unassigned) return;
+            // 서버는 역할 교체 시 Unassigned → Assigned 두 이벤트를 각각 발행하므로
+            // 미러 측도 두 번의 Apply 호출을 받는다. 여기서는 Assigned만 재생.
+            rolesByPlayer[playerId] = role;
+            OnRoleAssigned?.Invoke(playerId, role);
+        }
+
+        public void ApplyRoleUnassigned(string playerId, Role previousRole)
+        {
+            if (!IsServerAuthoritative) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            if (!rolesByPlayer.Remove(playerId)) return;
+            OnRoleUnassigned?.Invoke(playerId, previousRole);
         }
 
         // ── 상태 변경 통로 (이벤트 발행 일원화) ────────────────────────────
