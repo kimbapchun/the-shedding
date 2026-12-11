@@ -31702,6 +31702,27 @@ Transform:
   - {fileID: 157820236}
   m_Father: {fileID: 82519322}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &498435036
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 699999331}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 6.0525265, y: 0.4356932, z: 2.7382407}
+  m_Center: {x: 2.8177822, y: 0.029633148, z: 0.07464934}
 --- !u!1001 &500079598
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -53314,7 +53335,7 @@ PrefabInstance:
       addedObject: {fileID: 1872565556}
     - targetCorrespondingSourceObject: {fileID: 2377566113951518592, guid: 1ca2510ee57874cd8b8e7c0fa0656df4, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1511103296}
+      addedObject: {fileID: 498435036}
     - targetCorrespondingSourceObject: {fileID: -8990671296481486682, guid: 1ca2510ee57874cd8b8e7c0fa0656df4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1993032761}
@@ -102799,27 +102820,6 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!65 &1511103296
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 699999331}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.41742977, y: 0.43569326, z: 2.7382407}
-  m_Center: {x: 0.0002334714, y: 0.029633148, z: 0.07464938}
 --- !u!43 &1511410414
 Mesh:
   m_ObjectHideFlags: 0
