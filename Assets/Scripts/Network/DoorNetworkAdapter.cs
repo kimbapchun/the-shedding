@@ -35,8 +35,11 @@ namespace TheShedding.Network
         public override void OnNetworkDespawn()
         {
             if (door == null) return;
-            door.OnToggled -= HandleToggled;
-            isOpen.OnValueChanged -= HandleValueChanged;
+
+            if (IsServer)
+                door.OnToggled -= HandleToggled;
+            else
+                isOpen.OnValueChanged -= HandleValueChanged;
         }
 
         private void HandleToggled(bool open) => isOpen.Value = open;

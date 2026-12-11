@@ -1,3 +1,4 @@
+using System.Linq;
 using TheShedding.Interactables;
 using TheShedding.Network;
 using Unity.Netcode;
@@ -8,12 +9,6 @@ using UnityEngine;
 /// <summary>이슈 #59: 씬에 배치된 문(IOpenable)에 NetworkObject와 DoorNetworkAdapter를 붙이고 씬을 저장한다.</summary>
 public static class DoorNetworkSetup
 {
-    private static readonly string[] ScenePaths =
-    {
-        "Assets/Scenes/InGameScene.unity",
-        "Assets/Scenes/SecondFloorScene.unity",
-    };
-
     [MenuItem("The Shedding/Configure Door Network")]
     public static void Configure()
     {
@@ -27,7 +22,7 @@ public static class DoorNetworkSetup
         var setup = EditorSceneManager.GetSceneManagerSetup();
         try
         {
-            foreach (string path in ScenePaths)
+            foreach (string path in EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path))
             {
                 var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
                 int added = 0;
