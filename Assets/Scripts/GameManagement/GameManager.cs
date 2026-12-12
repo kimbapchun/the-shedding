@@ -54,7 +54,11 @@ namespace TheShedding.GameManagement
 
         public GameState State { get; private set; } = GameState.Waiting;
 
-        /// <summary>Time.time 기준 라운드 종료 시각 (local.md B-3).</summary>
+        /// <summary>
+        /// 라운드 종료 시각. 인스턴스의 로컬 <see cref="UnityEngine.Time.time"/> 기준이므로
+        /// 서버와 클라는 서로 다른 값을 들고 있다 (local.md B-3).
+        /// 미러 측은 어댑터가 서버→클라 시간 변환을 거쳐 <see cref="ApplyRoundEndTime"/>로 넘긴다.
+        /// </summary>
         public float RoundEndTime { get; private set; }
 
         public int StolenCount { get; private set; }
@@ -439,6 +443,12 @@ namespace TheShedding.GameManagement
             SetState(value);
         }
 
+        /// <summary>
+        /// 어댑터는 서버의 <see cref="RoundEndTime"/>을 그대로 넘기면 안 된다.
+        /// 서버·클라의 <see cref="UnityEngine.Time.time"/>이 달라 남은 시간이 틀어지므로,
+        /// `remaining = serverRoundEnd - serverTime` 을 송신하고 수신 측이
+        /// `Time.time + remaining`을 Apply하도록 어댑터가 변환할 것.
+        /// </summary>
         public void ApplyRoundEndTime(float value)
         {
             if (!IsMirror) return;
