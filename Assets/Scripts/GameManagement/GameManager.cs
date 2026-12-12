@@ -36,6 +36,16 @@ namespace TheShedding.GameManagement
                  "이 시간이 지나면 자동 사망 처리된다. 기획 임시값 60초.")]
         [SerializeField, Min(0f)] private float reconnectGraceSeconds = 60f;
 
+        // ── 네트워크 미러 모드 ─────────────────────────────────────────────
+
+        /// <summary>
+        /// true면 이 인스턴스는 다른 쪽(보통 서버) 상태를 미러링한다.
+        /// <see cref="Update"/>가 꺼지고, 상태 변경은 <c>Apply*</c> 메서드로만 받는다.
+        /// 네트워크 어댑터가 OnNetworkSpawn에서 클라이언트 쪽 인스턴스에만 true로 세팅한다.
+        /// false면 기존대로 이 인스턴스가 자체 권위(로컬/서버)로 돌아간다.
+        /// </summary>
+        public bool IsMirror { get; set; }
+
         /// <summary>현재 등록된 플레이어 수에 따른 필수 강도 인원 (올림, 최소 1).</summary>
         public int RequiredRobbers =>
             Mathf.Max(1, Mathf.CeilToInt(registeredPlayerIds.Count / (float)playersPerRobber));
@@ -44,7 +54,11 @@ namespace TheShedding.GameManagement
 
         public GameState State { get; private set; } = GameState.Waiting;
 
-        /// <summary>Time.time 기준 라운드 종료 시각 (local.md B-3).</summary>
+        /// <summary>
+        /// 라운드 종료 시각. 인스턴스의 로컬 <see cref="UnityEngine.Time.time"/> 기준이므로
+        /// 서버와 클라는 서로 다른 값을 들고 있다 (local.md B-3).
+        /// 미러 측은 어댑터가 서버→클라 시간 변환을 거쳐 <see cref="ApplyRoundEndTime"/>로 넘긴다.
+        /// </summary>
         public float RoundEndTime { get; private set; }
 
         public int StolenCount { get; private set; }
@@ -108,6 +122,10 @@ namespace TheShedding.GameManagement
 
         private void Update()
         {
+            // 미러 모드에서는 어댑터가 NetworkVariable 변화를 Apply*로 밀어넣는다.
+            // 타이머·재접속 만료 처리는 권위 인스턴스(서버)에서만 돌아야 양쪽이 어긋나지 않는다.
+            if (IsMirror) return;
+
             if (State != GameState.InProgress) return;
 
             // 재접속 유예 만료 처리 — 승패 상태로 전이할 수 있으니 라운드 타임아웃 체크보다 먼저.
@@ -122,6 +140,7 @@ namespace TheShedding.GameManagement
 
         public void RegisterPlayer(string playerId)
         {
+            if (RejectIfMirror(nameof(RegisterPlayer))) return;
             if (string.IsNullOrEmpty(playerId)) return;
             registeredPlayerIds.Add(playerId);
         }
@@ -132,6 +151,7 @@ namespace TheShedding.GameManagement
         /// </summary>
         public void UnregisterPlayer(string playerId)
         {
+            if (RejectIfMirror(nameof(UnregisterPlayer))) return;
             if (string.IsNullOrEmpty(playerId)) return;
 
             registeredPlayerIds.Remove(playerId);
@@ -152,6 +172,7 @@ namespace TheShedding.GameManagement
         /// </summary>
         public void MarkDisconnected(string playerId)
         {
+            if (RejectIfMirror(nameof(MarkDisconnected))) return;
             if (string.IsNullOrEmpty(playerId)) return;
             if (!registeredPlayerIds.Contains(playerId)) return;
 
@@ -178,6 +199,7 @@ namespace TheShedding.GameManagement
         /// </summary>
         public void MarkReconnected(string playerId)
         {
+            if (RejectIfMirror(nameof(MarkReconnected))) return;
             if (string.IsNullOrEmpty(playerId)) return;
             if (!disconnectDeadlines.Remove(playerId)) return;
             OnPlayerReconnected?.Invoke(playerId);
@@ -211,6 +233,7 @@ namespace TheShedding.GameManagement
 
         public bool TrySelectRole(string playerId, Role role)
         {
+            if (RejectIfMirror(nameof(TrySelectRole))) return false;
             if (State != GameState.Waiting) return false;
             if (string.IsNullOrEmpty(playerId)) return false;
             if (role == Role.Unassigned) return false;
@@ -275,6 +298,7 @@ namespace TheShedding.GameManagement
         /// <summary>라운드 시작. 성공 시 <c>true</c>. State가 Waiting이 아니거나 ready가 아니면 <c>false</c>.</summary>
         public bool BeginRound()
         {
+            if (RejectIfMirror(nameof(BeginRound))) return false;
             if (State != GameState.Waiting) return false;
             if (!AreAllPlayersReady()) return false;
 
@@ -289,6 +313,7 @@ namespace TheShedding.GameManagement
 
         public void ResetForNewRound()
         {
+            if (RejectIfMirror(nameof(ResetForNewRound))) return;
             SetState(GameState.Waiting);
             SetStolenCount(0);
             deadRobbers.Clear();
@@ -307,6 +332,7 @@ namespace TheShedding.GameManagement
 
         public void ReportPlayerDied(string playerId)
         {
+            if (RejectIfMirror(nameof(ReportPlayerDied))) return;
             if (State != GameState.InProgress) return;
             var role = GetRole(playerId);
             if (role == Role.Unassigned) return;
@@ -319,6 +345,7 @@ namespace TheShedding.GameManagement
 
         public void ReportItemCountChanged(string playerId, int itemId, int delta)
         {
+            if (RejectIfMirror(nameof(ReportItemCountChanged))) return;
             if (State != GameState.InProgress) return;
             if (GetRole(playerId) != Role.Robber) return;
 
@@ -384,6 +411,92 @@ namespace TheShedding.GameManagement
             foreach (var r in rolesByPlayer.Values)
                 if (r != Role.Robber) count++;
             return count;
+        }
+
+        // ── 네트워크 미러 Apply 경로 (어댑터가 클라이언트 쪽에서 호출) ────
+        // 서버가 이미 권위 판정을 내리고 발행한 상태 변화를 "그대로 재생"만 한다.
+        // Waiting/InProgress 조건이나 캐퍼시티 체크를 다시 하지 않는다 — 서버가 했으니까.
+        // 미러가 아닌 모드(IsMirror=false)에서는 조용히 노옵.
+        //
+        // 등록 명단은 GameManager가 전용 이벤트를 발행하지 않으므로 어댑터가 접속 콜백
+        // (OnClientConnectedCallback 등)에서 ApplyPlayerRegistered를 직접 호출한다.
+        // 이를 미러에 복제하지 않으면 RequiredRobbers·AreAllPlayersReady가 클라에서 틀어진다.
+
+        public void ApplyPlayerRegistered(string playerId)
+        {
+            if (!IsMirror) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            registeredPlayerIds.Add(playerId);
+        }
+
+        public void ApplyPlayerUnregistered(string playerId)
+        {
+            if (!IsMirror) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            // 역할·사망·재접속 집합은 다른 Apply*로 각자 복제된다. 여기서는 명단만 건드린다.
+            registeredPlayerIds.Remove(playerId);
+        }
+
+        public void ApplyState(GameState value)
+        {
+            if (!IsMirror) return;
+            SetState(value);
+        }
+
+        /// <summary>
+        /// 어댑터는 서버의 <see cref="RoundEndTime"/>을 그대로 넘기면 안 된다.
+        /// 서버·클라의 <see cref="UnityEngine.Time.time"/>이 달라 남은 시간이 틀어지므로,
+        /// `remaining = serverRoundEnd - serverTime` 을 송신하고 수신 측이
+        /// `Time.time + remaining`을 Apply하도록 어댑터가 변환할 것.
+        /// </summary>
+        public void ApplyRoundEndTime(float value)
+        {
+            if (!IsMirror) return;
+            SetRoundEndTime(value);
+        }
+
+        public void ApplyStolenCount(int value)
+        {
+            if (!IsMirror) return;
+            SetStolenCount(value);
+        }
+
+        public void ApplyRoleAssigned(string playerId, Role role)
+        {
+            if (!IsMirror) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            if (role == Role.Unassigned) return;
+            // 같은 값 재Apply는 노옵 — 다른 Set*/ApplyRoleUnassigned와 일관.
+            // 늦게 접속한 클라가 초기 상태 전체를 재생받을 때 중복 이벤트를 막는다.
+            if (rolesByPlayer.TryGetValue(playerId, out var current) && current == role) return;
+            // 서버는 역할 교체 시 Unassigned → Assigned 두 이벤트를 각각 발행하므로
+            // 미러 측도 두 번의 Apply 호출을 받는다. 여기서는 Assigned만 재생.
+            rolesByPlayer[playerId] = role;
+            OnRoleAssigned?.Invoke(playerId, role);
+        }
+
+        public void ApplyRoleUnassigned(string playerId, Role previousRole)
+        {
+            if (!IsMirror) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            if (!rolesByPlayer.Remove(playerId)) return;
+            OnRoleUnassigned?.Invoke(playerId, previousRole);
+        }
+
+        /// <summary>
+        /// 미러 모드에서 변경 API가 호출되면 조용히 거부한다. 서버 권위와 로컬 상태가 어긋나지 않게
+        /// 반대 방향(Apply*)과 대칭적으로 막는다. 에디터·개발 빌드에서는 호출자를 디버깅할 수 있게
+        /// 경고 로그를 남긴다.
+        /// </summary>
+        private bool RejectIfMirror(string apiName)
+        {
+            if (!IsMirror) return false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.LogWarning(
+                $"[GameManager] 미러 모드에서 {apiName}이 호출됐습니다. " +
+                "변경 API는 서버 권위 인스턴스에서만 호출돼야 합니다. 호출을 무시합니다.", this);
+#endif
+            return true;
         }
 
         // ── 상태 변경 통로 (이벤트 발행 일원화) ────────────────────────────
