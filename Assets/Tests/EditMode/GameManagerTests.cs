@@ -1025,6 +1025,28 @@ namespace TheShedding.Tests
         }
 
         [Test]
+        public void ApplyRoleAssigned_duplicate_call_in_mirror_mode_fires_event_only_once()
+        {
+            gm.IsMirror = true;
+
+            int assignedCount = 0;
+            gm.OnRoleAssigned += (pid, r) => assignedCount++;
+
+            gm.ApplyRoleAssigned("p1", Role.Mother);
+            gm.ApplyRoleAssigned("p1", Role.Mother); // 같은 값 재Apply → 노옵
+            gm.ApplyRoleAssigned("p1", Role.Mother); // 또 재Apply → 노옵
+
+            Assert.AreEqual(1, assignedCount,
+                "같은 역할 재Apply는 이벤트를 발행하지 않아야 한다 (Set*와 일관)");
+            Assert.AreEqual(Role.Mother, gm.GetRole("p1"));
+
+            // 교체 케이스는 영향 없음 — Unassigned가 먼저 들어오면 다음 Assigned는 다시 발행된다.
+            gm.ApplyRoleUnassigned("p1", Role.Mother);
+            gm.ApplyRoleAssigned("p1", Role.Mother);
+            Assert.AreEqual(2, assignedCount);
+        }
+
+        [Test]
         public void ApplyPlayerRegistered_in_mirror_mode_reflects_count_and_derived_values()
         {
             gm.IsMirror = true;

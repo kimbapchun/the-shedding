@@ -466,6 +466,9 @@ namespace TheShedding.GameManagement
             if (!IsMirror) return;
             if (string.IsNullOrEmpty(playerId)) return;
             if (role == Role.Unassigned) return;
+            // 같은 값 재Apply는 노옵 — 다른 Set*/ApplyRoleUnassigned와 일관.
+            // 늦게 접속한 클라가 초기 상태 전체를 재생받을 때 중복 이벤트를 막는다.
+            if (rolesByPlayer.TryGetValue(playerId, out var current) && current == role) return;
             // 서버는 역할 교체 시 Unassigned → Assigned 두 이벤트를 각각 발행하므로
             // 미러 측도 두 번의 Apply 호출을 받는다. 여기서는 Assigned만 재생.
             rolesByPlayer[playerId] = role;
