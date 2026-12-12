@@ -413,6 +413,25 @@ namespace TheShedding.GameManagement
         // 서버가 이미 권위 판정을 내리고 발행한 상태 변화를 "그대로 재생"만 한다.
         // Waiting/InProgress 조건이나 캐퍼시티 체크를 다시 하지 않는다 — 서버가 했으니까.
         // 미러가 아닌 모드(IsMirror=false)에서는 조용히 노옵.
+        //
+        // 등록 명단은 GameManager가 전용 이벤트를 발행하지 않으므로 어댑터가 접속 콜백
+        // (OnClientConnectedCallback 등)에서 ApplyPlayerRegistered를 직접 호출한다.
+        // 이를 미러에 복제하지 않으면 RequiredRobbers·AreAllPlayersReady가 클라에서 틀어진다.
+
+        public void ApplyPlayerRegistered(string playerId)
+        {
+            if (!IsMirror) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            registeredPlayerIds.Add(playerId);
+        }
+
+        public void ApplyPlayerUnregistered(string playerId)
+        {
+            if (!IsMirror) return;
+            if (string.IsNullOrEmpty(playerId)) return;
+            // 역할·사망·재접속 집합은 다른 Apply*로 각자 복제된다. 여기서는 명단만 건드린다.
+            registeredPlayerIds.Remove(playerId);
+        }
 
         public void ApplyState(GameState value)
         {

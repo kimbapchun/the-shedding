@@ -1025,6 +1025,37 @@ namespace TheShedding.Tests
         }
 
         [Test]
+        public void ApplyPlayerRegistered_in_mirror_mode_reflects_count_and_derived_values()
+        {
+            gm.IsMirror = true;
+
+            // 초기 상태: 명단 비어있음. RequiredRobbers는 최소 1, Ready는 false.
+            Assert.AreEqual(0, gm.RegisteredPlayerIds.Count);
+            Assert.AreEqual(1, gm.RequiredRobbers);
+            Assert.IsFalse(gm.AreAllPlayersReady());
+
+            // 5명 등록 → RequiredRobbers=2 (ceil(5/4)).
+            for (int i = 1; i <= 5; i++) gm.ApplyPlayerRegistered($"p{i}");
+            Assert.AreEqual(5, gm.RegisteredPlayerIds.Count);
+            Assert.AreEqual(2, gm.RequiredRobbers);
+            Assert.IsFalse(gm.AreAllPlayersReady(),
+                "역할 미할당 상태에서는 Ready가 아니어야 한다");
+
+            // 역할도 미러에 복제 → Ready 조건 충족.
+            gm.ApplyRoleAssigned("p1", Role.Robber);
+            gm.ApplyRoleAssigned("p2", Role.Robber);
+            gm.ApplyRoleAssigned("p3", Role.Mother);
+            gm.ApplyRoleAssigned("p4", Role.Baby);
+            gm.ApplyRoleAssigned("p5", Role.Dog);
+            Assert.IsTrue(gm.AreAllPlayersReady());
+
+            // 1명 이탈 → 명단 4명, RequiredRobbers=1로 재계산.
+            gm.ApplyPlayerUnregistered("p5");
+            Assert.AreEqual(4, gm.RegisteredPlayerIds.Count);
+            Assert.AreEqual(1, gm.RequiredRobbers);
+        }
+
+        [Test]
         public void Apply_methods_are_noop_in_local_mode()
         {
             // IsMirror=false(기본값) — 미러가 아닌 권위 모드.
@@ -1040,11 +1071,15 @@ namespace TheShedding.Tests
             gm.ApplyStolenCount(5);
             gm.ApplyRoleAssigned("p1", Role.Robber);
             gm.ApplyRoleUnassigned("p1", Role.Robber);
+            gm.ApplyPlayerRegistered("p1");
+            gm.ApplyPlayerUnregistered("p1");
 
             Assert.AreEqual(GameState.Waiting, gm.State);
             Assert.AreEqual(0f, gm.RoundEndTime);
             Assert.AreEqual(0, gm.StolenCount);
             Assert.AreEqual(Role.Unassigned, gm.GetRole("p1"));
+            Assert.AreEqual(0, gm.RegisteredPlayerIds.Count,
+                "로컬 모드에서 ApplyPlayerRegistered는 명단에 추가되지 않아야 한다");
             Assert.IsFalse(anyEventFired,
                 "로컬 모드에서 Apply는 상태를 바꾸지도 이벤트를 발행하지도 않아야 한다");
         }
