@@ -13,7 +13,7 @@ namespace TheShedding.Interactables
     /// 구독해 NetworkVariable로 복제하고, 원격 변경 시 <see cref="SetOpen"/>을 다시 호출한다.
     /// </summary>
     [RequireComponent(typeof(Animator), typeof(Collider))]
-    public class Door : MonoBehaviour, IInteractable
+    public class Door : MonoBehaviour, IInteractable, IOpenable
     {
         [Header("Animator")]
         [Tooltip("AnimatorController 단일 상태의 Motion Time으로 연결된 float 파라미터. 0=닫힘, 1=열림.")]

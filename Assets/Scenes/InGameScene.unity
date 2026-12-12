@@ -2953,6 +2953,8 @@ GameObject:
   - component: {fileID: 54791021}
   - component: {fileID: 54791020}
   - component: {fileID: 54791019}
+  - component: {fileID: 54791024}
+  - component: {fileID: 54791025}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -3090,6 +3092,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 54791017}
   m_Mesh: {fileID: 8554814646812240569, guid: 403455e2c6aa747afbf6147f0f4fafc3, type: 3}
+--- !u!114 &54791024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 54791017}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 3376421519
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &54791025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 54791017}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1001 &64720478
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -41883,6 +41925,8 @@ GameObject:
   - component: {fileID: 602801593}
   - component: {fileID: 602801592}
   - component: {fileID: 602801591}
+  - component: {fileID: 602801596}
+  - component: {fileID: 602801597}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -42020,6 +42064,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 602801589}
   m_Mesh: {fileID: 8554814646812240569, guid: bfa728406df39486b81dfdfeff300711, type: 3}
+--- !u!114 &602801596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 602801589}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 1709790480
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &602801597
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 602801589}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &607829576 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -7351752608947226894, guid: d28fb3ff283df48eebc7bd0be3c0a1a7, type: 3}
@@ -57512,6 +57596,46 @@ MonoBehaviour:
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.Interactables.SlidingDoor
   openOffset: {x: 1.7, y: 0, z: 0}
   slideDuration: 0.4
+--- !u!114 &781565856
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 781565850}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 27228501
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &781565857
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 781565850}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!43 &781981726
 Mesh:
   m_ObjectHideFlags: 0
@@ -57911,6 +58035,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -4355658059898633202, guid: 59fc6eb1a2a654da2859a04a17f1f3ea, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1793108192}
+    - targetCorrespondingSourceObject: {fileID: -4355658059898633202, guid: 59fc6eb1a2a654da2859a04a17f1f3ea, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1793108193}
+    - targetCorrespondingSourceObject: {fileID: -4355658059898633202, guid: 59fc6eb1a2a654da2859a04a17f1f3ea, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1793108194}
     - targetCorrespondingSourceObject: {fileID: -7313707754044009241, guid: 59fc6eb1a2a654da2859a04a17f1f3ea, type: 3}
       insertIndex: -1
       addedObject: {fileID: 544450153}
@@ -69617,6 +69747,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8033689131440631437, guid: 2de13cc98038e4fcbbe21793d916e3bb, type: 3}
       insertIndex: -1
       addedObject: {fileID: 781565855}
+    - targetCorrespondingSourceObject: {fileID: -8033689131440631437, guid: 2de13cc98038e4fcbbe21793d916e3bb, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 781565856}
+    - targetCorrespondingSourceObject: {fileID: -8033689131440631437, guid: 2de13cc98038e4fcbbe21793d916e3bb, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 781565857}
     - targetCorrespondingSourceObject: {fileID: -7318072807127031672, guid: 2de13cc98038e4fcbbe21793d916e3bb, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1403423244}
@@ -70114,6 +70250,8 @@ GameObject:
   - component: {fileID: 943255209}
   - component: {fileID: 943255208}
   - component: {fileID: 943255207}
+  - component: {fileID: 943255212}
+  - component: {fileID: 943255213}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -70251,6 +70389,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 943255205}
   m_Mesh: {fileID: 8554814646812240569, guid: bfa728406df39486b81dfdfeff300711, type: 3}
+--- !u!114 &943255212
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943255205}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 2694866659
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &943255213
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943255205}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &943655280 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -5767276432163260302, guid: dd1c369a9408f448cb9f7c55147a4e0d, type: 3}
@@ -73207,7 +73385,7 @@ Light:
   serializedVersion: 13
   m_Type: 1
   m_Color: {r: 0.55, g: 0.65, b: 0.85, a: 1}
-  m_Intensity: 5
+  m_Intensity: 0.15
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.802082
@@ -101935,6 +102113,8 @@ GameObject:
   - component: {fileID: 1486988454}
   - component: {fileID: 1486988453}
   - component: {fileID: 1486988452}
+  - component: {fileID: 1486988457}
+  - component: {fileID: 1486988458}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -102072,6 +102252,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1486988450}
   m_Mesh: {fileID: 8554814646812240569, guid: bfa728406df39486b81dfdfeff300711, type: 3}
+--- !u!114 &1486988457
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1486988450}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 2326866608
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &1486988458
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1486988450}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!43 &1489613211
 Mesh:
   m_ObjectHideFlags: 0
@@ -109143,6 +109363,8 @@ GameObject:
   - component: {fileID: 1524582654}
   - component: {fileID: 1524582653}
   - component: {fileID: 1524582652}
+  - component: {fileID: 1524582657}
+  - component: {fileID: 1524582658}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -109280,6 +109502,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1524582650}
   m_Mesh: {fileID: 8554814646812240569, guid: 403455e2c6aa747afbf6147f0f4fafc3, type: 3}
+--- !u!114 &1524582657
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1524582650}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 172416071
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &1524582658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1524582650}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!65 &1536023488
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -119376,6 +119638,8 @@ GameObject:
   - component: {fileID: 1653296879}
   - component: {fileID: 1653296878}
   - component: {fileID: 1653296877}
+  - component: {fileID: 1653296882}
+  - component: {fileID: 1653296883}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -119513,6 +119777,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1653296875}
   m_Mesh: {fileID: 8554814646812240569, guid: bfa728406df39486b81dfdfeff300711, type: 3}
+--- !u!114 &1653296882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1653296875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 2578195731
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &1653296883
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1653296875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &1653335671
 GameObject:
   m_ObjectHideFlags: 0
@@ -135046,6 +135350,8 @@ GameObject:
   - component: {fileID: 1792396717}
   - component: {fileID: 1792396716}
   - component: {fileID: 1792396715}
+  - component: {fileID: 1792396720}
+  - component: {fileID: 1792396721}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -135183,6 +135489,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1792396713}
   m_Mesh: {fileID: 8554814646812240569, guid: 403455e2c6aa747afbf6147f0f4fafc3, type: 3}
+--- !u!114 &1792396720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1792396713}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 1753501999
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &1792396721
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1792396713}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!65 &1793108191
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -135218,6 +135564,46 @@ MonoBehaviour:
   m_EditorClassIdentifier: TheShedding.Gameplay::TheShedding.Interactables.SlidingDoor
   openOffset: {x: 1.7, y: 0, z: 0}
   slideDuration: 0.4
+--- !u!114 &1793108193
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 788008944}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 26638779
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &1793108194
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 788008944}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1001 &1793386612
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -150797,6 +151183,8 @@ GameObject:
   - component: {fileID: 2057528384}
   - component: {fileID: 2057528383}
   - component: {fileID: 2057528382}
+  - component: {fileID: 2057528387}
+  - component: {fileID: 2057528388}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -150934,6 +151322,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2057528380}
   m_Mesh: {fileID: 8554814646812240569, guid: 403455e2c6aa747afbf6147f0f4fafc3, type: 3}
+--- !u!114 &2057528387
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2057528380}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 3060235126
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &2057528388
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2057528380}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!65 &2057624707
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -152984,6 +153412,8 @@ GameObject:
   - component: {fileID: 2133387161}
   - component: {fileID: 2133387160}
   - component: {fileID: 2133387159}
+  - component: {fileID: 2133387164}
+  - component: {fileID: 2133387165}
   m_Layer: 7
   m_Name: Door_1
   m_TagString: Untagged
@@ -153121,6 +153551,46 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2133387157}
   m_Mesh: {fileID: 8554814646812240569, guid: 403455e2c6aa747afbf6147f0f4fafc3, type: 3}
+--- !u!114 &2133387164
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2133387157}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 3623667174
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &2133387165
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2133387157}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b14b1839ea22437d8ed5a590282d424, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.DoorNetworkAdapter
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &2136840612 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -5020610619759584373, guid: dd1c369a9408f448cb9f7c55147a4e0d, type: 3}

@@ -11,7 +11,7 @@ namespace TheShedding.Interactables
     /// 원격 변경 시 <see cref="SetOpen"/>을 다시 호출한다. 좌표 자체는 각 클라이언트가 로컬 보간.
     /// </summary>
     [RequireComponent(typeof(Collider))]
-    public class SlidingDoor : MonoBehaviour, IInteractable
+    public class SlidingDoor : MonoBehaviour, IInteractable, IOpenable
     {
         [Header("Slide")]
         [Tooltip("닫힘 상태의 localPosition에 더해지는 오프셋. 열림 상태가 된다.")]
