@@ -1050,6 +1050,58 @@ namespace TheShedding.Tests
         }
 
         [Test]
+        public void Mutating_api_is_rejected_in_mirror_mode()
+        {
+            // Arrange: 권위 모드에서 참조 상태를 만든다.
+            gm.RegisterPlayer("p1");
+            gm.RegisterPlayer("p2");
+            Assert.IsTrue(gm.TrySelectRole("p1", Role.Robber));
+            Assert.IsTrue(gm.TrySelectRole("p2", Role.Mother));
+            int initialRegistered = gm.RegisteredPlayerIds.Count;
+
+            // 미러 전환 — 이 시점부터 모든 변경 API가 거부돼야 한다.
+            gm.IsMirror = true;
+
+            var warn = new Regex(@"\[GameManager\] 미러 모드에서 .+이 호출됐습니다");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            gm.RegisterPlayer("p3");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            gm.UnregisterPlayer("p1");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            gm.MarkDisconnected("p1");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            gm.MarkReconnected("p1");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            Assert.IsFalse(gm.TrySelectRole("p1", Role.Baby),
+                "미러 모드에서 TrySelectRole은 false를 반환해야 한다");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            Assert.IsFalse(gm.BeginRound(),
+                "미러 모드에서 BeginRound는 false를 반환해야 한다");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            gm.ResetForNewRound();
+
+            LogAssert.Expect(LogType.Warning, warn);
+            gm.ReportPlayerDied("p1");
+
+            LogAssert.Expect(LogType.Warning, warn);
+            gm.ReportItemCountChanged("p1", 1, 1);
+
+            // 상태가 전혀 바뀌지 않았음.
+            Assert.AreEqual(initialRegistered, gm.RegisteredPlayerIds.Count);
+            Assert.AreEqual(Role.Robber, gm.GetRole("p1"));
+            Assert.AreEqual(Role.Mother, gm.GetRole("p2"));
+            Assert.AreEqual(GameState.Waiting, gm.State);
+            Assert.AreEqual(0, gm.StolenCount);
+        }
+
+        [Test]
         public void Update_is_noop_in_mirror_mode()
         {
             // 라운드 진입 + 재접속 유예 큐가 쌓인 상태를 만든다.

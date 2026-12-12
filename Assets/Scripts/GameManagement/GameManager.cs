@@ -136,6 +136,7 @@ namespace TheShedding.GameManagement
 
         public void RegisterPlayer(string playerId)
         {
+            if (RejectIfMirror(nameof(RegisterPlayer))) return;
             if (string.IsNullOrEmpty(playerId)) return;
             registeredPlayerIds.Add(playerId);
         }
@@ -146,6 +147,7 @@ namespace TheShedding.GameManagement
         /// </summary>
         public void UnregisterPlayer(string playerId)
         {
+            if (RejectIfMirror(nameof(UnregisterPlayer))) return;
             if (string.IsNullOrEmpty(playerId)) return;
 
             registeredPlayerIds.Remove(playerId);
@@ -166,6 +168,7 @@ namespace TheShedding.GameManagement
         /// </summary>
         public void MarkDisconnected(string playerId)
         {
+            if (RejectIfMirror(nameof(MarkDisconnected))) return;
             if (string.IsNullOrEmpty(playerId)) return;
             if (!registeredPlayerIds.Contains(playerId)) return;
 
@@ -192,6 +195,7 @@ namespace TheShedding.GameManagement
         /// </summary>
         public void MarkReconnected(string playerId)
         {
+            if (RejectIfMirror(nameof(MarkReconnected))) return;
             if (string.IsNullOrEmpty(playerId)) return;
             if (!disconnectDeadlines.Remove(playerId)) return;
             OnPlayerReconnected?.Invoke(playerId);
@@ -225,6 +229,7 @@ namespace TheShedding.GameManagement
 
         public bool TrySelectRole(string playerId, Role role)
         {
+            if (RejectIfMirror(nameof(TrySelectRole))) return false;
             if (State != GameState.Waiting) return false;
             if (string.IsNullOrEmpty(playerId)) return false;
             if (role == Role.Unassigned) return false;
@@ -289,6 +294,7 @@ namespace TheShedding.GameManagement
         /// <summary>라운드 시작. 성공 시 <c>true</c>. State가 Waiting이 아니거나 ready가 아니면 <c>false</c>.</summary>
         public bool BeginRound()
         {
+            if (RejectIfMirror(nameof(BeginRound))) return false;
             if (State != GameState.Waiting) return false;
             if (!AreAllPlayersReady()) return false;
 
@@ -303,6 +309,7 @@ namespace TheShedding.GameManagement
 
         public void ResetForNewRound()
         {
+            if (RejectIfMirror(nameof(ResetForNewRound))) return;
             SetState(GameState.Waiting);
             SetStolenCount(0);
             deadRobbers.Clear();
@@ -321,6 +328,7 @@ namespace TheShedding.GameManagement
 
         public void ReportPlayerDied(string playerId)
         {
+            if (RejectIfMirror(nameof(ReportPlayerDied))) return;
             if (State != GameState.InProgress) return;
             var role = GetRole(playerId);
             if (role == Role.Unassigned) return;
@@ -333,6 +341,7 @@ namespace TheShedding.GameManagement
 
         public void ReportItemCountChanged(string playerId, int itemId, int delta)
         {
+            if (RejectIfMirror(nameof(ReportItemCountChanged))) return;
             if (State != GameState.InProgress) return;
             if (GetRole(playerId) != Role.Robber) return;
 
@@ -440,6 +449,22 @@ namespace TheShedding.GameManagement
             if (string.IsNullOrEmpty(playerId)) return;
             if (!rolesByPlayer.Remove(playerId)) return;
             OnRoleUnassigned?.Invoke(playerId, previousRole);
+        }
+
+        /// <summary>
+        /// 미러 모드에서 변경 API가 호출되면 조용히 거부한다. 서버 권위와 로컬 상태가 어긋나지 않게
+        /// 반대 방향(Apply*)과 대칭적으로 막는다. 에디터·개발 빌드에서는 호출자를 디버깅할 수 있게
+        /// 경고 로그를 남긴다.
+        /// </summary>
+        private bool RejectIfMirror(string apiName)
+        {
+            if (!IsMirror) return false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.LogWarning(
+                $"[GameManager] 미러 모드에서 {apiName}이 호출됐습니다. " +
+                "변경 API는 서버 권위 인스턴스에서만 호출돼야 합니다. 호출을 무시합니다.", this);
+#endif
+            return true;
         }
 
         // ── 상태 변경 통로 (이벤트 발행 일원화) ────────────────────────────
