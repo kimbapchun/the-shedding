@@ -986,13 +986,13 @@ namespace TheShedding.Tests
         }
 
         // ═══════════════════════════════════════════════════════════════════
-        //  Network mirror mode (IsServerAuthoritative + Apply* API)
+        //  Network mirror mode (IsMirror + Apply* API)
         // ═══════════════════════════════════════════════════════════════════
 
         [Test]
         public void Apply_methods_reflect_state_and_fire_events_in_mirror_mode()
         {
-            gm.IsServerAuthoritative = true;
+            gm.IsMirror = true;
 
             GameState? seenState = null;
             float? seenEnd = null;
@@ -1027,7 +1027,7 @@ namespace TheShedding.Tests
         [Test]
         public void Apply_methods_are_noop_in_local_mode()
         {
-            // IsServerAuthoritative=false(기본값) — 미러가 아닌 권위 모드.
+            // IsMirror=false(기본값) — 미러가 아닌 권위 모드.
             bool anyEventFired = false;
             gm.OnStateChanged        += _ => anyEventFired = true;
             gm.OnRoundEndTimeChanged += _ => anyEventFired = true;
@@ -1063,7 +1063,7 @@ namespace TheShedding.Tests
 
             // 데드라인을 과거로 당겨두고 미러 모드로 전환 — 권위 모드였다면 Update에서 만료 처리됨.
             ForceDisconnectDeadline(gm, "f1", Time.time - 1f);
-            gm.IsServerAuthoritative = true;
+            gm.IsMirror = true;
 
             bool stateChanged = false;
             bool expiredFired = false;
