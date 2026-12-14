@@ -27,7 +27,10 @@ namespace TheShedding.Characters
         [SerializeField] protected int maxLifeSegments = 3;
 
         [Header("Interact")]
+        [Tooltip("플레이어와 상호작용 대상 사이의 최대 거리. 로컬 조준 선택과 서버 재검증 모두 이 값을 쓴다.")]
         [SerializeField] protected float interactRadius = 1.2f;
+        [Tooltip("조준 Raycast 최대 거리. 카메라 원점이 플레이어 뒤쪽이라 interactRadius보다 넉넉해야 한다.")]
+        [SerializeField] protected float interactRaycastDistance = 10f;
         [SerializeField] protected LayerMask interactableLayer;
 
         // ── 런타임 상태 ──────────────────────────────────────────────────
@@ -120,7 +123,6 @@ namespace TheShedding.Characters
         private static readonly int JumpStateHash = Animator.StringToHash("Jump");
 
         // ── 물리 버퍼 (NonAlloc) ─────────────────────────────────────────
-        private static readonly Collider[] InteractBuffer = new Collider[8];
         private static readonly RaycastHit[] GroundHitBuffer = new RaycastHit[8];
 
         // ── Unity 생명주기 ────────────────────────────────────────────────
@@ -305,31 +307,49 @@ namespace TheShedding.Characters
 
         // ── 상호작용 ──────────────────────────────────────────────────────
 
-        public void TryInteract()
+        /// <summary>
+        /// 카메라 조준 Raycast로 가장 앞에 있는 Interactable을 선택한다. 거리/CanInteract 체크까지
+        /// 통과한 대상만 반환한다. 서버는 이 결과를 다시 호출하지 않고, <see cref="TryInteractWith"/>로
+        /// 거리만 재검증한다. 카메라가 없거나 행동 불가 상태면 null.
+        /// </summary>
+        public IInteractable FindInteractTarget()
         {
-            if (!CanAct()) return;
+            if (!CanAct() || cam == null) return null;
 
-            int count = Physics.OverlapSphereNonAlloc(
-                transform.position, interactRadius, InteractBuffer, interactableLayer);
+            if (!Physics.Raycast(cam.transform.position, cam.transform.forward,
+                    out var hit, interactRaycastDistance, interactableLayer,
+                    QueryTriggerInteraction.Collide))
+                return null;
 
-            IInteractable closest = null;
-            float minDist = float.MaxValue;
+            if (!hit.collider.TryGetComponent<IInteractable>(out var target)) return null;
+            if (!IsWithinInteractRange(target)) return null;
+            if (!target.CanInteract(this)) return null;
+            return target;
+        }
 
-            for (int i = 0; i < count; i++)
+        /// <summary>
+        /// 지정된 Interactable에 대해 행동 가능·거리·CanInteract를 체크하고 Interact를 호출한다.
+        /// 서버 재검증과 오프라인 로컬 실행에 공통으로 쓴다. 조준 선택은 <see cref="FindInteractTarget"/>.
+        /// </summary>
+        public void TryInteractWith(IInteractable target)
+        {
+            if (!CanAct() || target == null) return;
+            if (!IsWithinInteractRange(target)) return;
+            if (!target.CanInteract(this)) return;
+            target.Interact(this);
+        }
+
+        private bool IsWithinInteractRange(IInteractable target)
+        {
+            // Transform.position(pivot)까지의 거리는 큰 문·서랍에서 쉽게 interactRadius를 넘긴다.
+            // 콜라이더 표면에서 가장 가까운 점 기준으로 재야 OverlapSphere와 비슷한 관용도가 나온다.
+            if (target is not Component comp) return false;
+            if (comp.TryGetComponent<Collider>(out var col))
             {
-                var hit = InteractBuffer[i];
-                if (!hit.TryGetComponent<IInteractable>(out var interactable)) continue;
-                if (!interactable.CanInteract(this)) continue;
-
-                float dist = Vector3.Distance(transform.position, hit.transform.position);
-                if (dist < minDist)
-                {
-                    minDist = dist;
-                    closest = interactable;
-                }
+                var closest = col.ClosestPoint(transform.position);
+                return Vector3.Distance(transform.position, closest) <= interactRadius;
             }
-
-            closest?.Interact(this);
+            return Vector3.Distance(transform.position, comp.transform.position) <= interactRadius;
         }
 
         // ── 상태이상 ──────────────────────────────────────────────────────

@@ -126,8 +126,11 @@ namespace TheShedding.Characters
         private void OnJumpPerformed(InputAction.CallbackContext ctx)     => controller.OnJumpInput();
         private void OnInteractPerformed(InputAction.CallbackContext ctx)
         {
-            if (Commands != null) Commands.Interact();
-            else controller.TryInteract();
+            // 조준 선택은 소유자(로컬)에서만 한다. 서버는 받은 대상과의 거리만 재검증.
+            var target = controller.FindInteractTarget();
+            if (target == null) return;
+            if (Commands != null) Commands.Interact(target);
+            else controller.TryInteractWith(target);
         }
 
         private void OnSitPerformed(InputAction.CallbackContext ctx)
