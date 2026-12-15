@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace TheShedding.Network
 {
-    /// <summary>체력과 상태이상의 종료 시각을 서버에서 복제한다. 늦은 접속도 현재 상태를 받는다.</summary>
+    /// <summary>체력과 상태이상·쿨타임의 종료 시각을 서버에서 복제한다. 늦은 접속도 현재 상태를 받는다.</summary>
     [RequireComponent(typeof(BaseCharacterController))]
     public class NetworkCharacterState : NetworkBehaviour
     {
@@ -16,7 +16,7 @@ namespace TheShedding.Network
         {
             public int Life;
             public StatusEffect Status;
-            public double StatusEnd, StunEnd, SlowEnd;
+            public double StatusEnd, StunEnd, SlowEnd, AttackEnd, SkillEnd;
             public bool Sitting, Lying;
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
@@ -25,26 +25,33 @@ namespace TheShedding.Network
                 serializer.SerializeValue(ref StatusEnd);
                 serializer.SerializeValue(ref StunEnd);
                 serializer.SerializeValue(ref SlowEnd);
+                serializer.SerializeValue(ref AttackEnd);
+                serializer.SerializeValue(ref SkillEnd);
                 serializer.SerializeValue(ref Sitting);
                 serializer.SerializeValue(ref Lying);
             }
             public bool Equals(State other) => Life == other.Life && Status == other.Status
                 && StatusEnd == other.StatusEnd && StunEnd == other.StunEnd && SlowEnd == other.SlowEnd
+                && AttackEnd == other.AttackEnd && SkillEnd == other.SkillEnd
                 && Sitting == other.Sitting && Lying == other.Lying;
         }
 
         private readonly NetworkVariable<State> state = new();
         private BaseCharacterController character;
         private FamilyController family;
+        private RobberController robber;
+        private bool usesTrapCooldown;
         private GameManager game;
         private string playerId;
         private Inventory inventory;
-        private float lastStatusEnd, lastStunEnd, lastSlowEnd;
+        private float lastStatusEnd, lastStunEnd, lastSlowEnd, lastAttackEnd, lastSkillEnd;
 
         private void Awake()
         {
             character = GetComponent<BaseCharacterController>();
             family = character as FamilyController;
+            robber = character as RobberController;
+            usesTrapCooldown = GetComponent<MotherNetworkAdapter>() != null;
         }
 
         public override void OnNetworkSpawn()
@@ -124,6 +131,15 @@ namespace TheShedding.Network
             UpdateEnd(character.TrapSlowEndTime, ref lastSlowEnd, ref next.SlowEnd, force);
             UpdateEnd(family != null ? family.FlashlightStunEndTime : 0f,
                 ref lastStunEnd, ref next.StunEnd, force);
+            if (family != null)
+                UpdateEnd(family.AttackCooldownEndTime, ref lastAttackEnd, ref next.AttackEnd, force);
+
+            // 엄마의 함정 쿨타임은 MotherNetworkAdapter의 기존 경로로 복제된다.
+            if (!usesTrapCooldown)
+            {
+                float skillEnd = family != null ? family.SkillCooldownEndTime : robber?.SkillCooldownEndTime ?? 0f;
+                UpdateEnd(skillEnd, ref lastSkillEnd, ref next.SkillEnd, force);
+            }
             state.Value = next;
         }
 
@@ -141,7 +157,13 @@ namespace TheShedding.Network
         {
             character.ApplyReplicatedState(current.Life, current.Status,
                 Remaining(current.StatusEnd), Remaining(current.SlowEnd), current.Sitting, current.Lying);
-            if (family != null) family.SynchronizeFlashlightStun(Remaining(current.StunEnd));
+            if (family != null)
+            {
+                family.SynchronizeFlashlightStun(Remaining(current.StunEnd));
+                family.SynchronizeAttackCooldown(Remaining(current.AttackEnd));
+                if (!usesTrapCooldown) family.SynchronizeSkillCooldown(Remaining(current.SkillEnd));
+            }
+            if (robber != null) robber.SynchronizeSkillCooldown(Remaining(current.SkillEnd));
         }
     }
 }

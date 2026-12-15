@@ -8,6 +8,7 @@ using TheShedding.Characters;
 using TheShedding.GameManagement;
 using TheShedding.InventorySystem;
 using TheShedding.Network;
+using TheShedding.UI.HUD;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
@@ -22,6 +23,7 @@ namespace TheShedding.Tests
         private readonly List<NetworkManager> managers = new();
         private NetworkManager host, client;
         private GameObject itemSpawnerObject;
+        private GameObject hudObject;
 
         private ushort port;
 
@@ -229,6 +231,33 @@ namespace TheShedding.Tests
         }
 
         [UnityTest]
+        public IEnumerator Hud_binds_only_the_local_player_and_hides_profile_on_despawn()
+        {
+            yield return Connect();
+            var hudPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/HUDRoot.prefab");
+            hudObject = Object.Instantiate(hudPrefab);
+            var profile = hudObject.GetComponentInChildren<ProfilePortraitHUD>(includeInactive: true);
+            Assert.IsFalse(profile.gameObject.activeSelf);
+
+            var mother = Spawn("Test_Mom", client.LocalClientId, Vector3.zero);
+            yield return Until(() => client.SpawnManager.SpawnedObjects.ContainsKey(mother.NetworkObjectId),
+                "remote character spawned");
+            Assert.IsFalse(profile.gameObject.activeSelf);
+
+            var fatherPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/Dad.prefab");
+            var father = Object.Instantiate(fatherPrefab).GetComponent<NetworkObject>();
+            father.SpawnAsPlayerObject(host.LocalClientId);
+            yield return Until(() => profile.gameObject.activeSelf, "local player profile visible");
+            var boundCharacter = typeof(ProfilePortraitHUD)
+                .GetField("boundCharacter", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.AreSame(father.GetComponent<FatherController>(), boundCharacter.GetValue(profile));
+
+            father.Despawn();
+            yield return Until(() => !profile.gameObject.activeSelf, "profile hidden after despawn");
+            Assert.IsNull(boundCharacter.GetValue(profile));
+        }
+
+        [UnityTest]
         public IEnumerator Round_adapter_replicates_roles_timer_and_result_across_reconnect()
         {
             host = CreateManager("round host");
@@ -405,6 +434,7 @@ namespace TheShedding.Tests
                 && Time.realtimeSinceStartup < deadline)
                 yield return null;
             if (itemSpawnerObject != null) Object.Destroy(itemSpawnerObject);
+            if (hudObject != null) Object.Destroy(hudObject);
             foreach (var manager in managers)
                 if (manager != null) Object.Destroy(manager.gameObject);
             managers.Clear();

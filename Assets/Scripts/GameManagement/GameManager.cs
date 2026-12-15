@@ -61,6 +61,8 @@ namespace TheShedding.GameManagement
         /// </summary>
         public float RoundEndTime { get; private set; }
 
+        public bool RoundFinished => State == GameState.FamilyWin || State == GameState.RobberWin;
+
         public int StolenCount { get; private set; }
 
         public int StolenCountGoal => stolenCountGoal;

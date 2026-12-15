@@ -46,6 +46,7 @@ namespace TheShedding.UI.HUD
 
             ApplyPortrait(boundCharacter.Role);
             RenderHealth(boundCharacter.CurrentLifeSegments, boundCharacter.MaxLifeSegments);
+            if (boundCharacter.CurrentLifeSegments <= 0) HandleDied();
         }
 
         public void Unbind()
@@ -71,11 +72,13 @@ namespace TheShedding.UI.HUD
         {
             if (portrait == null) return;
             portrait.color = livingPortraitTint;
+            portrait.enabled = false;
             foreach (var entry in rolePortraits)
             {
                 if (entry.role == role)
                 {
                     portrait.sprite = entry.sprite;
+                    portrait.enabled = entry.sprite != null;
                     return;
                 }
             }

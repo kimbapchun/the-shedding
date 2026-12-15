@@ -540,6 +540,7 @@ GameObject:
   - component: {fileID: 1403511493945167471}
   - component: {fileID: 537576454057251975}
   - component: {fileID: 1061551346126237725}
+  - component: {fileID: 6934889285532410312}
   m_Layer: 5
   m_Name: HUDRoot
   m_TagString: Untagged
@@ -650,6 +651,18 @@ MonoBehaviour:
   skillCooldownHUD: {fileID: 7025352991525887656}
   missionHUD: {fileID: 3786860021152918848}
   profilePortraitHUD: {fileID: 5335434660971533090}
+--- !u!114 &6934889285532410312
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1434158184870521893}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ea83996b0ad4e0f8be3e024dac876cb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.NetworkHUDBinder
 --- !u!1 &1439578020650270885
 GameObject:
   m_ObjectHideFlags: 0
@@ -1015,7 +1028,7 @@ MonoBehaviour:
   - role: 4
     sprite: {fileID: 21300000, guid: 57ea72170c25b4f36afb4667164d8b8c, type: 3}
   - role: 5
-    sprite: {fileID: 21300000, guid: 57ea72170c25b4f36afb4667164d8b8c, type: 3}
+    sprite: {fileID: 0}
   leftSegment: {fileID: 2860314059430342355}
   rightSegment: {fileID: 9124413752094857897}
   centerSegments:

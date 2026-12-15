@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TheShedding.GameManagement;
 using Unity.Collections;
@@ -80,6 +81,7 @@ namespace TheShedding.Network
 
         public override void OnNetworkDespawn()
         {
+            StopAllCoroutines();
             if (IsServer)
             {
                 NetworkManager.OnClientConnectedCallback -= HandleConnected;
@@ -130,6 +132,7 @@ namespace TheShedding.Network
         internal void ResetInLobby()
         {
             if (!IsServer) return;
+            StopAllCoroutines();
             game.ResetForNewRound();
             for (int i = players.Count - 1; i >= 0; i--)
             {
@@ -204,6 +207,18 @@ namespace TheShedding.Network
             var snapshot = round.Value;
             snapshot.State = value;
             round.Value = snapshot;
+            if (value == GameState.FamilyWin || value == GameState.RobberWin)
+                StartCoroutine(ReturnAfterResult());
+        }
+
+        private IEnumerator ReturnAfterResult()
+        {
+            var loader = NetworkManager.GetComponent<NetworkSceneLoader>();
+            if (loader == null) yield break;
+            yield return new WaitForSecondsRealtime(10f);
+            if (IsSpawned && IsServer && !NetworkManager.ShutdownInProgress && loader != null
+                && game.RoundFinished)
+                loader.LoadLobbyScene();
         }
 
         private void PublishDeadline(float value)
