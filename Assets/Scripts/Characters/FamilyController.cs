@@ -32,6 +32,12 @@ namespace TheShedding.Characters
         public float AttackCooldownDuration => attackCooldownDuration;
         public float SkillCooldownDuration  => skillCooldownDuration;
 
+        public void SynchronizeAttackCooldown(float remaining)
+            => attackCooldownEndTime = Time.time + Mathf.Max(0f, remaining);
+
+        public void SynchronizeSkillCooldown(float remaining)
+            => skillCooldownEndTime = Time.time + Mathf.Max(0f, remaining);
+
         public float FlashlightStunEndTime => stunEndTime;
 
         public void SynchronizeFlashlightStun(float remaining)
