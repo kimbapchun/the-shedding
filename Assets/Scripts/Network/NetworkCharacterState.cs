@@ -1,5 +1,7 @@
 using System;
 using TheShedding.Characters;
+using TheShedding.GameManagement;
+using TheShedding.InventorySystem;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -34,6 +36,9 @@ namespace TheShedding.Network
         private readonly NetworkVariable<State> state = new();
         private BaseCharacterController character;
         private FamilyController family;
+        private GameManager game;
+        private string playerId;
+        private Inventory inventory;
         private float lastStatusEnd, lastStunEnd, lastSlowEnd;
 
         private void Awake()
@@ -47,6 +52,7 @@ namespace TheShedding.Network
             character.NetworkSimulation = true;
             if (IsServer)
             {
+                BindGameEvents();
                 Publish(true);
                 if (family != null) family.OnAttackStarted += HandleAttack;
             }
@@ -59,10 +65,46 @@ namespace TheShedding.Network
 
         public override void OnNetworkDespawn()
         {
+            if (IsServer) UnbindGameEvents();
             state.OnValueChanged -= HandleChanged;
             if (family != null) family.OnAttackStarted -= HandleAttack;
             character.NetworkSimulation = false;
         }
+
+        private void BindGameEvents()
+        {
+            game = GameManager.Instance;
+            if (game == null || !NetworkObject.IsPlayerObject) return;
+            var approval = NetworkManager.GetComponent<ConnectionApprovalHandler>();
+            if (approval == null || !approval.TryGetPlayerId(OwnerClientId, out playerId)) return;
+
+            character.OnDied += ReportDeath;
+            inventory = GetComponent<Inventory>();
+            if (inventory == null) return;
+            inventory.OnItemAdded += ReportItemAdded;
+            inventory.OnItemRemoved += ReportItemRemoved;
+            foreach (int id in inventory.ItemIds) game.ReportItemCountChanged(playerId, id, 1);
+        }
+
+        private void UnbindGameEvents()
+        {
+            character.OnDied -= ReportDeath;
+            if (inventory == null) return;
+            inventory.OnItemAdded -= ReportItemAdded;
+            inventory.OnItemRemoved -= ReportItemRemoved;
+            // 소유자가 나가면 NGO가 캐릭터와 인벤토리를 제거한다.
+            if (game != null && !NetworkManager.ShutdownInProgress)
+                foreach (int id in inventory.ItemIds) game.ReportItemCountChanged(playerId, id, -1);
+            inventory = null;
+        }
+
+        private void ReportDeath()
+        {
+            if (game != null) game.ReportPlayerDied(playerId);
+        }
+
+        private void ReportItemAdded(int id, int _) => game.ReportItemCountChanged(playerId, id, 1);
+        private void ReportItemRemoved(int id, int _) => game.ReportItemCountChanged(playerId, id, -1);
 
         private void LateUpdate()
         {

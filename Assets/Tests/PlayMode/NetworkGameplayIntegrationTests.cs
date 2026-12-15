@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using TheShedding.Characters;
+using TheShedding.GameManagement;
 using TheShedding.InventorySystem;
 using TheShedding.Network;
 using Unity.Netcode;
@@ -225,6 +226,82 @@ namespace TheShedding.Tests
         public IEnumerator Host_without_payload_falls_back_to_local_player_id()
         {
             yield return VerifyHostPlayerId(true);
+        }
+
+        [UnityTest]
+        public IEnumerator Round_adapter_replicates_roles_timer_and_result_across_reconnect()
+        {
+            host = CreateManager("round host");
+            host.gameObject.AddComponent<ConnectionApprovalHandler>();
+            host.NetworkConfig.ConnectionApproval = true;
+            host.NetworkConfig.ConnectionData = System.Text.Encoding.UTF8.GetBytes("round-host");
+            Assert.IsTrue(host.StartHost());
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/GameManager.prefab")
+                .GetComponent<NetworkObject>();
+            var serverObject = Object.Instantiate(prefab);
+            serverObject.Spawn();
+            var serverGame = serverObject.GetComponent<GameManager>();
+
+            var singleton = typeof(GameManager).GetProperty(nameof(GameManager.Instance));
+            // 같은 프로세스에서 별도 클라이언트를 실행하므로 복제본 Awake가 접근할 싱글톤을 비운다.
+            singleton.SetValue(null, null);
+            client = ConnectRoundClient("round-client");
+            yield return Until(() => client.IsConnectedClient && client.SpawnManager.SpawnedObjects
+                .ContainsKey(serverObject.NetworkObjectId), "round replica");
+            var replica = Replica(client, serverObject).GetComponent<GameManager>();
+            Assert.IsTrue(replica.IsMirror);
+            Assert.IsFalse(serverGame.IsMirror);
+            Assert.AreEqual(2, serverGame.RegisteredPlayerIds.Count);
+
+            serverObject.GetComponent<GameManagerNetworkAdapter>().RequestRole(Role.Robber);
+            replica.GetComponent<GameManagerNetworkAdapter>().RequestRole(Role.Mother);
+            yield return Until(() => replica.AreAllPlayersReady(), "roles and roster replicated");
+            Assert.AreEqual(Role.Robber, serverGame.GetRole("round-host"));
+            Assert.AreEqual(Role.Mother, serverGame.GetRole("round-client"));
+            Assert.IsTrue(serverGame.BeginRound());
+            serverGame.ReportItemCountChanged("round-host", 4, 1);
+            yield return Until(() => replica.State == GameState.InProgress
+                && replica.StolenCount == 1, "round started and item count replicated");
+            Assert.That(replica.RoundEndTime, Is.EqualTo(serverGame.RoundEndTime).Within(1f));
+
+            bool disconnected = false;
+            bool reconnected = false;
+            serverGame.OnPlayerDisconnected += (_, _) => disconnected = true;
+            serverGame.OnPlayerReconnected += _ => reconnected = true;
+            client.Shutdown();
+            yield return Until(() => disconnected && replica == null, "disconnect grace started");
+
+            client = ConnectRoundClient("round-client");
+            yield return Until(() => reconnected && client.SpawnManager.SpawnedObjects
+                .ContainsKey(serverObject.NetworkObjectId), "reconnect and full round snapshot");
+            replica = Replica(client, serverObject).GetComponent<GameManager>();
+            Assert.AreEqual(Role.Mother, replica.GetRole("round-client"));
+            Assert.AreEqual(GameState.InProgress, replica.State);
+            Assert.AreEqual(1, replica.StolenCount);
+            Assert.That(replica.RoundEndTime, Is.EqualTo(serverGame.RoundEndTime).Within(1f));
+
+            typeof(GameManager).GetField("reconnectGraceSeconds", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(serverGame, 0f);
+            client.Shutdown();
+            yield return Until(() => serverGame.State == GameState.RobberWin && replica == null,
+                "expired reconnect grace decides winner");
+            client = ConnectRoundClient("late-observer");
+            yield return Until(() => client.IsConnectedClient && client.SpawnManager.SpawnedObjects
+                .ContainsKey(serverObject.NetworkObjectId), "observer receives final state");
+            replica = Replica(client, serverObject).GetComponent<GameManager>();
+            yield return Until(() => replica.State == GameState.RobberWin, "final result replicated");
+            Assert.AreEqual(2, replica.RegisteredPlayerIds.Count);
+            Assert.AreEqual(Role.Unassigned, replica.GetRole("late-observer"));
+        }
+
+        private NetworkManager ConnectRoundClient(string playerId)
+        {
+            var manager = CreateManager(playerId);
+            manager.NetworkConfig.ConnectionApproval = true;
+            manager.NetworkConfig.ConnectionData = System.Text.Encoding.UTF8.GetBytes(playerId);
+            Assert.IsTrue(manager.StartClient());
+            return manager;
         }
 
         private IEnumerator VerifyHostPlayerId(bool omitPayload)

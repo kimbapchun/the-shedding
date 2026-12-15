@@ -22,6 +22,8 @@ namespace TheShedding.Network
     public class PlayerSpawner : MonoBehaviour
     {
         [SerializeField, Min(1)] private int playersPerRobber = 4;
+        [SerializeField] private GameManagerNetworkAdapter gameManagerPrefab;
+        private GameManagerNetworkAdapter roundAdapter;
         private readonly RoleRoster roles = new();
         private readonly Dictionary<Role, GameObject> prefabs = new();
 
@@ -56,6 +58,7 @@ namespace TheShedding.Network
 
             m_NetworkManager.OnClientConnectedCallback += HandleClientConnected;
             m_NetworkManager.OnClientDisconnectCallback += HandleClientDisconnect;
+            m_NetworkManager.OnServerStarted += SpawnRoundManager;
             m_NetworkManager.OnServerStopped += HandleServerStopped;
         }
 
@@ -68,6 +71,7 @@ namespace TheShedding.Network
 
             m_NetworkManager.OnClientConnectedCallback -= HandleClientConnected;
             m_NetworkManager.OnClientDisconnectCallback -= HandleClientDisconnect;
+            m_NetworkManager.OnServerStarted -= SpawnRoundManager;
             m_NetworkManager.OnServerStopped -= HandleServerStopped;
         }
 
@@ -101,6 +105,7 @@ namespace TheShedding.Network
                 // 로비로 돌아온 경우. 캐릭터는 씬과 함께 파괴되었으므로 명단만 비운다.
                 // 비우지 않으면 다음 판에서 "이미 스폰됨"으로 걸러져 아무도 나타나지 않는다.
                 ClearRoster();
+                if (roundAdapter != null) roundAdapter.ResetInLobby();
                 return;
             }
 
@@ -111,6 +116,16 @@ namespace TheShedding.Network
                 int j = Random.Range(0, i + 1);
                 (clients[i], clients[j]) = (clients[j], clients[i]);
             }
+            if (roundAdapter != null)
+            {
+                RefreshPrefabs();
+                if (!BeginRound(GameManager.Instance, clients))
+                {
+                    Debug.LogError("[PlayerSpawner] 참가자에게 역할을 배정할 수 없어 라운드를 시작하지 못했습니다.");
+                    return;
+                }
+            }
+
             // 자동 배정이 이미 선택된 역할을 가져가지 않도록 선택한 사람부터 스폰한다.
             foreach (var clientId in clients.OrderBy(id => GetSelectedRole(ResolvePlayerId(id)) == Role.Unassigned))
                 SpawnFor(clientId);
@@ -180,6 +195,50 @@ namespace TheShedding.Network
         private static Role GetSelectedRole(string playerId)
             => GameManager.Instance != null ? GameManager.Instance.GetRole(playerId) : Role.Unassigned;
 
+        private void SpawnRoundManager()
+        {
+            if (gameManagerPrefab == null) return;
+            roundAdapter = Instantiate(gameManagerPrefab);
+            roundAdapter.NetworkObject.Spawn(destroyWithScene: false);
+        }
+
+        private void RefreshPrefabs()
+        {
+            prefabs.Clear();
+            foreach (var entry in m_NetworkManager.NetworkConfig.Prefabs.Prefabs)
+            {
+                if (entry.Prefab == null) continue;
+                var role = CharacterRole.Resolve(entry.Prefab.GetComponent<BaseCharacterController>());
+                if (role != Role.Unassigned) prefabs.TryAdd(role, entry.Prefab);
+            }
+        }
+
+        private static readonly Role[] FamilyRoles = { Role.Mother, Role.Baby, Role.Father, Role.Dog };
+
+        private bool BeginRound(GameManager game, List<ulong> clients)
+        {
+            var playerIds = clients.Select(ResolvePlayerId).ToArray();
+            // 빈 자리에 강도를 먼저 배정한다. 선택 인원이 바뀐 경우에만 기존 역할을 조정한다.
+            if (prefabs.ContainsKey(Role.Robber))
+            {
+                foreach (var id in playerIds.OrderBy(id => game.GetRole(id) != Role.Unassigned))
+                {
+                    if (game.CountByRole(Role.Robber) >= game.RequiredRobbers) break;
+                    game.TrySelectRole(id, Role.Robber);
+                }
+            }
+
+            foreach (var id in playerIds)
+            {
+                var current = game.GetRole(id);
+                if (current == Role.Robber && game.CountByRole(Role.Robber) <= game.RequiredRobbers) continue;
+                if (current != Role.Robber && prefabs.ContainsKey(current)) continue;
+                foreach (var role in FamilyRoles)
+                    if (prefabs.ContainsKey(role) && game.TrySelectRole(id, role)) break;
+            }
+            return playerIds.All(id => prefabs.ContainsKey(game.GetRole(id))) && game.BeginRound();
+        }
+
         // ── 스폰 ─────────────────────────────────────────────────────────
 
         private void SpawnFor(ulong clientId)
@@ -190,16 +249,19 @@ namespace TheShedding.Network
                 return;
             }
 
-            prefabs.Clear();
-            foreach (var entry in m_NetworkManager.NetworkConfig.Prefabs.Prefabs)
-            {
-                if (entry.Prefab == null) continue;
-                var role = CharacterRole.Resolve(entry.Prefab.GetComponent<BaseCharacterController>());
-                if (role != Role.Unassigned) prefabs.TryAdd(role, entry.Prefab);
-            }
             var playerId = ResolvePlayerId(clientId);
-            var assigned = roles.Assign(playerId, m_NetworkManager.ConnectedClientsIds.Count,
-                playersPerRobber, prefabs.Keys, GetSelectedRole(playerId));
+            var selected = GetSelectedRole(playerId);
+            var assigned = selected;
+            RefreshPrefabs();
+            if (roundAdapter != null)
+            {
+                if (!GameManager.Instance.CanSpawnInRound(playerId)) return;
+            }
+            else
+            {
+                assigned = roles.Assign(playerId, m_NetworkManager.ConnectedClientsIds.Count,
+                    playersPerRobber, prefabs.Keys, selected);
+            }
             if (!prefabs.TryGetValue(assigned, out var characterPrefab))
             {
                 Debug.LogError($"[PlayerSpawner] clientId={clientId}에 배정할 역할 프리팹이 없습니다.");

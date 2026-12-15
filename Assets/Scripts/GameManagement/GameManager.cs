@@ -194,16 +194,28 @@ namespace TheShedding.GameManagement
         }
 
         /// <summary>
-        /// 유예 중이던 플레이어가 돌아왔다. 데드라인이 이미 만료된 뒤 호출되면 노옵
-        /// (만료 처리는 Update에서 이미 수행됨).
+        /// 유예 중이던 플레이어가 돌아왔다. 데드라인을 넘겼으면 먼저 만료 처리한다.
         /// </summary>
         public void MarkReconnected(string playerId)
         {
             if (RejectIfMirror(nameof(MarkReconnected))) return;
             if (string.IsNullOrEmpty(playerId)) return;
-            if (!disconnectDeadlines.Remove(playerId)) return;
+            if (!disconnectDeadlines.TryGetValue(playerId, out var deadline)) return;
+            if (Time.time >= deadline)
+            {
+                ProcessDisconnectTimeouts();
+                return;
+            }
+            disconnectDeadlines.Remove(playerId);
             OnPlayerReconnected?.Invoke(playerId);
         }
+
+        public bool CanSpawnInRound(string playerId)
+            => State == GameState.InProgress
+               && GetRole(playerId) != Role.Unassigned
+               && !deadRobbers.Contains(playerId)
+               && !deadFamily.Contains(playerId)
+               && (!disconnectDeadlines.TryGetValue(playerId, out var deadline) || Time.time < deadline);
 
         private void ProcessDisconnectTimeouts()
         {
@@ -315,6 +327,7 @@ namespace TheShedding.GameManagement
         {
             if (RejectIfMirror(nameof(ResetForNewRound))) return;
             SetState(GameState.Waiting);
+            SetRoundEndTime(0f);
             SetStolenCount(0);
             deadRobbers.Clear();
             deadFamily.Clear();
@@ -445,9 +458,7 @@ namespace TheShedding.GameManagement
 
         /// <summary>
         /// 어댑터는 서버의 <see cref="RoundEndTime"/>을 그대로 넘기면 안 된다.
-        /// 서버·클라의 <see cref="UnityEngine.Time.time"/>이 달라 남은 시간이 틀어지므로,
-        /// `remaining = serverRoundEnd - serverTime` 을 송신하고 수신 측이
-        /// `Time.time + remaining`을 Apply하도록 어댑터가 변환할 것.
+        /// 수신 측에서 남은 시간을 계산하고 로컬 <see cref="UnityEngine.Time.time"/>에 더한 값을 적용한다.
         /// </summary>
         public void ApplyRoundEndTime(float value)
         {

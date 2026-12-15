@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -97,7 +98,7 @@ namespace TheShedding.Network
                 return;
             }
 
-            if (string.IsNullOrEmpty(playerId))
+            if (string.IsNullOrEmpty(playerId) || Encoding.UTF8.GetByteCount(playerId) > FixedString64Bytes.UTF8MaxLengthInBytes)
             {
                 Reject(response, "잘못된 접속 요청입니다.");
                 return;
