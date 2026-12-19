@@ -9,14 +9,18 @@ namespace TheShedding.Interactables
     /// (<see cref="openProgressParameter"/>, 0=닫힘·1=열림)를 <see cref="Mathf.MoveTowards"/>로
     /// 보간해 재생 위치를 직접 구동한다. 전환 duration/exit time에 의존하지 않아 중간 상태에서
     /// 반대 방향으로 뒤집어도 팝 없이 이어진다.
+    /// 캐비닛처럼 여러 Door가 같은 Animator를 Layer로 공유하는 경우 <see cref="externalAnimator"/>에
+    /// 참조를 지정하고 <see cref="openProgressParameter"/>를 문별로 다른 이름(openProgress_N)으로 둔다.
     /// 열림/닫힘 상태는 네트워크 공유 값이므로 어댑터(NetworkBehaviour)가 <see cref="OnToggled"/>를
     /// 구독해 NetworkVariable로 복제하고, 원격 변경 시 <see cref="SetOpen"/>을 다시 호출한다.
     /// </summary>
-    [RequireComponent(typeof(Animator), typeof(Collider))]
+    [RequireComponent(typeof(Collider))]
     public class Door : MonoBehaviour, IInteractable, IOpenable
     {
         [Header("Animator")]
-        [Tooltip("AnimatorController 단일 상태의 Motion Time으로 연결된 float 파라미터. 0=닫힘, 1=열림.")]
+        [Tooltip("비워두면 같은 GameObject의 Animator를 사용. 캐비닛처럼 여러 문이 공유 Animator의 Layer로 구동될 때만 외부 참조를 지정한다.")]
+        [SerializeField] private Animator externalAnimator;
+        [Tooltip("AnimatorController 단일 상태의 Motion Time으로 연결된 float 파라미터. 0=닫힘, 1=열림. 공유 Animator 쓰는 문은 openProgress_N처럼 문별로 다른 이름.")]
         [SerializeField] private string openProgressParameter = "openProgress";
         [Tooltip("닫힘 ↔ 열림 전환에 걸리는 시간(초).")]
         [SerializeField] private float openDuration = 0.4f;
@@ -37,7 +41,9 @@ namespace TheShedding.Interactables
 
         private void Awake()
         {
-            animator = GetComponent<Animator>();
+            animator = externalAnimator != null ? externalAnimator : GetComponent<Animator>();
+            if (animator == null)
+                Debug.LogError($"[Door] '{name}'에 Animator가 없고 externalAnimator도 비어 있습니다.", this);
             col = GetComponent<Collider>();
             openProgressHash = Animator.StringToHash(openProgressParameter);
 
