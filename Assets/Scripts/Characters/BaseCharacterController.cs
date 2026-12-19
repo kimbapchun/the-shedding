@@ -28,7 +28,7 @@ namespace TheShedding.Characters
 
         [Header("Interact")]
         [Tooltip("플레이어와 상호작용 대상 사이의 최대 거리. 로컬 조준 선택과 서버 재검증 모두 이 값을 쓴다.")]
-        [SerializeField] protected float interactRadius = 1.2f;
+        [SerializeField] protected float interactRadius = 4f;
         [Tooltip("조준 Raycast 최대 거리. 카메라 원점이 플레이어 뒤쪽이라 interactRadius보다 넉넉해야 한다.")]
         [SerializeField] protected float interactRaycastDistance = 10f;
         [SerializeField] protected LayerMask interactableLayer;
