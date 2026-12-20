@@ -31,6 +31,8 @@ namespace TheShedding.Characters
         [SerializeField] protected float interactRadius = 4f;
         [Tooltip("조준 Raycast 최대 거리. 카메라 원점이 플레이어 뒤쪽이라 interactRadius보다 넉넉해야 한다.")]
         [SerializeField] protected float interactRaycastDistance = 10f;
+        [Tooltip("조준 Raycast가 실패했을 때 반경 안 Interactable 중 조준 벡터와 이 각도(도) 이내인 것 중 가장 가까운 각도를 선택한다. 열린 문·회전한 콜라이더 커버용.")]
+        [SerializeField, Range(0f, 90f)] protected float interactFallbackAngle = 30f;
         [SerializeField] protected LayerMask interactableLayer;
 
         // ── 런타임 상태 ──────────────────────────────────────────────────
@@ -124,6 +126,7 @@ namespace TheShedding.Characters
 
         // ── 물리 버퍼 (NonAlloc) ─────────────────────────────────────────
         private static readonly RaycastHit[] GroundHitBuffer = new RaycastHit[8];
+        private static readonly Collider[] InteractBuffer = new Collider[16];
 
         // ── Unity 생명주기 ────────────────────────────────────────────────
 
@@ -316,15 +319,39 @@ namespace TheShedding.Characters
         {
             if (!CanAct() || cam == null) return null;
 
-            if (!Physics.Raycast(cam.transform.position, cam.transform.forward,
+            // 1차: 조준 Raycast로 정확 명중 대상 선택
+            if (Physics.Raycast(cam.transform.position, cam.transform.forward,
                     out var hit, interactRaycastDistance, interactableLayer,
-                    QueryTriggerInteraction.Collide))
-                return null;
+                    QueryTriggerInteraction.Collide)
+                && hit.collider.TryGetComponent<IInteractable>(out var target)
+                && IsWithinInteractRange(target)
+                && target.CanInteract(this))
+                return target;
 
-            if (!hit.collider.TryGetComponent<IInteractable>(out var target)) return null;
-            if (!IsWithinInteractRange(target)) return null;
-            if (!target.CanInteract(this)) return null;
-            return target;
+            // 2차 fallback: 열린 문·회전한 콜라이더 때문에 Raycast가 비끗한 경우.
+            // interactRadius 안 Interactable 중 pivot이 조준 벡터와 interactFallbackAngle 이내인 것 중
+            // 각도가 가장 작은 것을 선택. pivot은 회전해도 안 움직이므로 열린 문도 원래 자리에서 선택 가능.
+            int count = Physics.OverlapSphereNonAlloc(
+                transform.position, interactRadius, InteractBuffer, interactableLayer);
+            IInteractable best = null;
+            float bestAngle = interactFallbackAngle;
+            Vector3 origin = cam.transform.position;
+            Vector3 forward = cam.transform.forward;
+            for (int i = 0; i < count; i++)
+            {
+                var col = InteractBuffer[i];
+                if (!col.TryGetComponent<IInteractable>(out var candidate)) continue;
+                if (!candidate.CanInteract(this)) continue;
+                var pivot = col.transform.position;
+                var dir = (pivot - origin).normalized;
+                var angle = Vector3.Angle(forward, dir);
+                if (angle < bestAngle)
+                {
+                    bestAngle = angle;
+                    best = candidate;
+                }
+            }
+            return best;
         }
 
         /// <summary>
