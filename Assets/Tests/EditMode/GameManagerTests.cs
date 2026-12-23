@@ -278,6 +278,36 @@ namespace TheShedding.Tests
         // ═══════════════════════════════════════════════════════════════════
 
         [Test]
+        public void Mirror_observes_reason_before_state_event_and_clears_it_in_lobby()
+        {
+            gm.IsMirror = true;
+            var observed = RoundEndReason.None;
+            gm.OnStateChanged += _ => observed = gm.EndReason;
+            gm.ApplyState(GameState.FamilyWin, RoundEndReason.Timeout);
+            Assert.AreEqual(RoundEndReason.Timeout, observed);
+            gm.ApplyState(GameState.Waiting, RoundEndReason.None);
+            Assert.AreEqual(RoundEndReason.None, observed);
+        }
+
+        [Test]
+        public void New_round_clears_result_and_allows_previous_casualty_to_spawn()
+        {
+            gm.RegisterPlayer("p1");
+            gm.TrySelectRole("p1", Role.Robber);
+            Assert.IsTrue(gm.BeginRound());
+            gm.ReportPlayerDied("p1");
+            Assert.IsFalse(gm.CanSpawnInRound("p1"));
+            gm.ResetForNewRound();
+            Assert.AreEqual(RoundEndReason.None, gm.EndReason);
+            Assert.AreEqual(0, gm.StolenCount);
+            Assert.AreEqual(0f, gm.RoundEndTime);
+            Assert.AreEqual(Role.Unassigned, gm.GetRole("p1"));
+            gm.TrySelectRole("p1", Role.Robber);
+            Assert.IsTrue(gm.BeginRound());
+            Assert.IsTrue(gm.CanSpawnInRound("p1"));
+        }
+
+        [Test]
         public void FamilyWin_when_single_robber_dies()
         {
             gm.RegisterPlayer("p1");
@@ -286,6 +316,7 @@ namespace TheShedding.Tests
 
             gm.ReportPlayerDied("p1");
             Assert.AreEqual(GameState.FamilyWin, gm.State);
+            Assert.AreEqual(RoundEndReason.RobbersEliminated, gm.EndReason);
         }
 
         [Test]
@@ -318,6 +349,7 @@ namespace TheShedding.Tests
 
             gm.ReportPlayerDied("p1"); // 가족 전원(1명) 사망 → RobberWin
             Assert.AreEqual(GameState.RobberWin, gm.State);
+            Assert.AreEqual(RoundEndReason.FamilyEliminated, gm.EndReason);
         }
 
         [Test]
@@ -371,6 +403,7 @@ namespace TheShedding.Tests
             gm.ReportItemCountChanged("p1", 100, +1);
             Assert.AreEqual(GameState.RobberWin, gm.State);
             Assert.AreEqual(2, gm.StolenCount);
+            Assert.AreEqual(RoundEndReason.TheftGoal, gm.EndReason);
         }
 
         [Test]
@@ -509,6 +542,7 @@ namespace TheShedding.Tests
             InvokePrivate(gm, "Update");
 
             Assert.AreEqual(GameState.FamilyWin, gm.State);
+            Assert.AreEqual(RoundEndReason.Timeout, gm.EndReason);
         }
 
         [Test]
@@ -837,6 +871,7 @@ namespace TheShedding.Tests
             Assert.AreEqual("p1", expiredPid);
             Assert.AreEqual(GameState.FamilyWin, gm.State);
             Assert.IsFalse(HasDisconnectDeadline(gm, "p1"));
+            Assert.AreEqual(RoundEndReason.RobbersEliminated, gm.EndReason);
         }
 
         [Test]
