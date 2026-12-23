@@ -310,6 +310,10 @@ namespace TheShedding.Tests
             Assert.AreEqual(1, replica.StolenCount);
             Assert.That(replica.RoundEndTime, Is.EqualTo(serverGame.RoundEndTime).Within(1f));
 
+            replica.ApplyRoundEndTime(serverGame.RoundEndTime + 3f);
+            yield return Until(() => Mathf.Abs(replica.RoundEndTime - serverGame.RoundEndTime) < 0.5f,
+                "drifted deadline corrected after time sync");
+
             typeof(GameManager).GetField("reconnectGraceSeconds", BindingFlags.NonPublic | BindingFlags.Instance)
                 .SetValue(serverGame, 0f);
             client.Shutdown();

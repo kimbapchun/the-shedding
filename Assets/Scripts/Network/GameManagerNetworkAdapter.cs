@@ -78,6 +78,8 @@ namespace TheShedding.Network
                 && EndsAt == other.EndsAt && StolenCount == other.StolenCount;
         }
 
+        private const float DeadlineTolerance = 0.25f;
+
         private readonly NetworkVariable<Round> round = new();
         private NetworkList<Player> players;
         // 승인 핸들러가 끊김 콜백에서 먼저 매핑을 지워도 게임 명단을 갱신할 수 있다.
@@ -274,13 +276,22 @@ namespace TheShedding.Network
         private void ApplyRoundChange(Round previous, Round current)
             => ApplyRound(current, applyDeadline: previous.EndsAt != current.EndsAt);
 
+        private float ToLocalEnd(double endsAt)
+            => endsAt == 0d ? 0f : Time.time + (float)(endsAt - NetworkManager.ServerTime.Time);
+
+        // 접속 직후에는 서버 시간이 아직 맞지 않아, 동기화된 뒤 어긋난 종료 시각을 바로잡는다.
+        private void Update()
+        {
+            if (!IsSpawned || IsServer || round.Value.EndsAt == 0d) return;
+            float localEnd = ToLocalEnd(round.Value.EndsAt);
+            if (Mathf.Abs(localEnd - game.RoundEndTime) > DeadlineTolerance) game.ApplyRoundEndTime(localEnd);
+        }
+
         private void ApplyRound(Round current, bool applyDeadline)
         {
             if (applyDeadline)
             {
-                float localEnd = current.EndsAt == 0d ? 0f
-                    : Time.time + (float)(current.EndsAt - NetworkManager.ServerTime.Time);
-                game.ApplyRoundEndTime(localEnd);
+                game.ApplyRoundEndTime(ToLocalEnd(current.EndsAt));
             }
             game.ApplyStolenCount(current.StolenCount);
             game.ApplyState(current.State);
