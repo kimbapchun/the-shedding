@@ -64,17 +64,19 @@ namespace TheShedding.Network
         private struct Round : INetworkSerializable, IEquatable<Round>
         {
             public GameState State;
+            public RoundEndReason EndReason;
             public double EndsAt;
             public int StolenCount;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref State);
+                serializer.SerializeValue(ref EndReason);
                 serializer.SerializeValue(ref EndsAt);
                 serializer.SerializeValue(ref StolenCount);
             }
 
-            public bool Equals(Round other) => State == other.State
+            public bool Equals(Round other) => State == other.State && EndReason == other.EndReason
                 && EndsAt == other.EndsAt && StolenCount == other.StolenCount;
         }
 
@@ -242,6 +244,7 @@ namespace TheShedding.Network
         {
             var snapshot = round.Value;
             snapshot.State = value;
+            snapshot.EndReason = game.EndReason;
             round.Value = snapshot;
             if (value == GameState.FamilyWin || value == GameState.RobberWin)
                 StartCoroutine(ReturnAfterResult());
@@ -283,7 +286,7 @@ namespace TheShedding.Network
                 game.ApplyRoundEndTime(localEnd);
             }
             game.ApplyStolenCount(current.StolenCount);
-            game.ApplyState(current.State);
+            game.ApplyState(current.State, current.EndReason);
         }
     }
 }

@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace TheShedding.GameManagement
 {
+    public enum RoundEndReason : byte { None, Timeout, RobbersEliminated, FamilyEliminated, TheftGoal }
+
     /// <summary>
     /// 라운드 상태, 역할 배정, 승패 판정의 책임자. 순수 게임 로직이며 네트워크를 모른다.
     /// 플레이어는 추상 식별자(string playerId)로 다루고, 네트워크 변환(ulong clientId 매핑,
@@ -51,6 +53,8 @@ namespace TheShedding.GameManagement
             Mathf.Max(1, Mathf.CeilToInt(registeredPlayerIds.Count / (float)playersPerRobber));
 
         // ── 상태 (외부 읽기 전용) ─────────────────────────────────────────
+
+        public RoundEndReason EndReason { get; private set; }
 
         public GameState State { get; private set; } = GameState.Waiting;
 
@@ -135,7 +139,7 @@ namespace TheShedding.GameManagement
             if (State != GameState.InProgress) return;
 
             if (Time.time >= RoundEndTime)
-                SetState(GameState.FamilyWin);
+                SetState(GameState.FamilyWin, RoundEndReason.Timeout);
         }
 
         // ── 플레이어 등록 (어댑터가 접속/퇴장 시 호출) ────────────────────
@@ -401,7 +405,7 @@ namespace TheShedding.GameManagement
             int robberCount = CountByRole(Role.Robber);
             if (robberCount > 0 && deadRobbers.Count >= robberCount)
             {
-                SetState(GameState.FamilyWin);
+                SetState(GameState.FamilyWin, RoundEndReason.RobbersEliminated);
                 return;
             }
 
@@ -409,13 +413,13 @@ namespace TheShedding.GameManagement
             int familyCount = CountFamily();
             if (familyCount > 0 && deadFamily.Count >= familyCount)
             {
-                SetState(GameState.RobberWin);
+                SetState(GameState.RobberWin, RoundEndReason.FamilyEliminated);
                 return;
             }
 
             if (StolenCount >= stolenCountGoal)
             {
-                SetState(GameState.RobberWin);
+                SetState(GameState.RobberWin, RoundEndReason.TheftGoal);
             }
         }
 
@@ -452,10 +456,12 @@ namespace TheShedding.GameManagement
             registeredPlayerIds.Remove(playerId);
         }
 
-        public void ApplyState(GameState value)
+        public void ApplyState(GameState value) => ApplyState(value, RoundEndReason.None);
+
+        public void ApplyState(GameState value, RoundEndReason reason)
         {
             if (!IsMirror) return;
-            SetState(value);
+            SetState(value, reason);
         }
 
         /// <summary>
@@ -514,9 +520,10 @@ namespace TheShedding.GameManagement
 
         // ── 상태 변경 통로 (이벤트 발행 일원화) ────────────────────────────
 
-        private void SetState(GameState next)
+        private void SetState(GameState next, RoundEndReason reason = RoundEndReason.None)
         {
             if (State == next) return;
+            EndReason = reason;
             State = next;
             OnStateChanged?.Invoke(next);
         }
