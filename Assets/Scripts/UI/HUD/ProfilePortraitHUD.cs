@@ -26,13 +26,13 @@ namespace TheShedding.UI.HUD
                 label.transform.SetParent(parent, false);
                 roleLabel = label.GetComponent<TextMeshProUGUI>();
                 roleLabel.raycastTarget = false;
-                roleLabel.alignment = TextAlignmentOptions.Center;
+                roleLabel.alignment = TextAlignmentOptions.Capline;
                 roleLabel.enableAutoSizing = true;
                 roleLabel.fontSizeMin = 10;
                 roleLabel.fontSizeMax = 23;
                 var rect = roleLabel.rectTransform;
-                rect.anchorMin = new Vector2(0.1f, 0f);
-                rect.anchorMax = new Vector2(0.9f, 0.22f);
+                rect.anchorMin = new Vector2(0.17f, 0.08f);
+                rect.anchorMax = new Vector2(0.84f, 0.22f);
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
             }
             if (roleLabel == null) return;
