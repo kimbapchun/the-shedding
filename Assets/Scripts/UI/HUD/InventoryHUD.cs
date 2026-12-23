@@ -74,7 +74,8 @@ namespace TheShedding.UI.HUD
                 {
                     int id = boundInventory.ItemIds[i];
                     var data = itemDatabase != null ? itemDatabase.Get(id) : null;
-                    SetIcon(slot, data != null ? data.icon : null);
+                    SetIcon(slot, data != null && data.icon != null ? data.icon :
+                        id >= 1 && id <= 5 ? HudGlyphs.Get(id - 1) : null);
                 }
                 else
                 {
@@ -119,6 +120,45 @@ namespace TheShedding.UI.HUD
             public GameObject root;
             public Image icon;
             public Image bg;
+        }
+    }
+
+    // 지정 스프라이트가 없는 테스트 빌드 전용 16x9 픽셀 아이콘.
+    internal static class HudGlyphs
+    {
+        private static readonly string[] Rows = {
+            "066090099009600600006006900990090660",
+            "0180018001801ff81ff80180018001800000",
+            "018003c007e00ff01ff83ffc0db00db00db0",
+            "3ffc666643c23ffc1ff80ff007e003c00180",
+            "40024002524a2a54142808101ff83ffc0000",
+            "03c00ff01ff83ffc7ffe60067ffe399c1ff8",
+            "03c006600c300c300c300c30066003c00180",
+            "018009901998399c19980990018001800000",
+            "000003c006600c3018180c30066003c00000",
+            "2004100808100ff01ff83ffc399c399c1ff8",
+            "008001c003e007f00ff81ffc018001800180",
+            "018003c007e003c00180018003c007e00ff0",
+        };
+        private static readonly Sprite[] Cache = new Sprite[Rows.Length];
+
+        public static Sprite Get(int index)
+        {
+            if (index < 0 || index >= Rows.Length) return null;
+            if (Cache[index] != null) return Cache[index];
+            var tex = new Texture2D(16, 16, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            var pixels = new Color[256];
+            var color = Color.HSVToRGB((0.54f + 0.137f * index) % 1f, 0.54f, 1f);
+            for (int y = 0; y < 9; y++)
+            {
+                int bits = Convert.ToInt32(Rows[index].Substring(y * 4, 4), 16);
+                for (int x = 0; x < 16; x++)
+                    if ((bits & (1 << x)) != 0) pixels[(12 - y) * 16 + x] = color;
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            Cache[index] = Sprite.Create(tex, new Rect(0, 0, 16, 16), Vector2.one * 0.5f, 16f, 0, SpriteMeshType.FullRect);
+            return Cache[index];
         }
     }
 }

@@ -103,9 +103,15 @@ namespace TheShedding.UI.HUD
             if (portrait == null) return;
             portrait.color = livingPortraitTint;
             portrait.enabled = false;
+            if (role == Role.Robber)
+            {
+                portrait.sprite = HudGlyphs.Get(5);
+                portrait.enabled = true;
+            }
+            if (rolePortraits == null) return;
             foreach (var entry in rolePortraits)
             {
-                if (entry.role == role)
+                if (entry.role == role && entry.sprite != null)
                 {
                     portrait.sprite = entry.sprite;
                     portrait.enabled = entry.sprite != null;

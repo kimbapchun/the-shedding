@@ -45,7 +45,24 @@ namespace TheShedding.UI.HUD
         private string remainingTmpFormat = "{0:1}";
         private float remainingQuantumScale = 10f;
 
-        private void Awake() => BuildRemainingFormat();
+        private void Awake()
+        {
+            BuildRemainingFormat();
+            if (remainingText != null || (cooldownOverlay == null && skillIcon == null)) return;
+            var anchor = cooldownOverlay != null ? cooldownOverlay : skillIcon;
+            var label = new GameObject("Remaining", typeof(RectTransform), typeof(TextMeshProUGUI));
+            label.transform.SetParent(anchor.transform, false);
+            remainingText = label.GetComponent<TextMeshProUGUI>();
+            remainingText.raycastTarget = false;
+            remainingText.alignment = TextAlignmentOptions.Center;
+            remainingText.enableAutoSizing = true;
+            remainingText.fontSizeMin = 8;
+            remainingText.fontSizeMax = 24;
+            var rect = remainingText.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
 
 #if UNITY_EDITOR
         private void OnValidate() => BuildRemainingFormat();
@@ -119,16 +136,23 @@ namespace TheShedding.UI.HUD
 
         private void ApplySkillIcon(Role role)
         {
-            if (skillIcon == null || skillIcons == null) return;
+            if (skillIcon == null) return;
+            int glyph = source == CooldownSource.Attack ? 11 : role switch
+            {
+                Role.Mother => 4, Role.Baby => 6, Role.Dog => 7, Role.Father => 8,
+                Role.Robber => 10, _ => -1
+            };
+            if (glyph >= 0) skillIcon.sprite = HudGlyphs.Get(glyph);
+            if (skillIcons == null) return;
             foreach (var entry in skillIcons)
             {
-                if (entry.role == role)
+                if (entry.role == role && entry.sprite != null)
                 {
                     skillIcon.sprite = entry.sprite;
                     return;
                 }
             }
-            // 매핑 없으면 프리팹 기본값 유지 (아이콘 PNG가 아직 안 준비된 Role도 자연스럽게 대응).
+
         }
 
         private bool TryGetCooldown(out float endTime, out float duration)
