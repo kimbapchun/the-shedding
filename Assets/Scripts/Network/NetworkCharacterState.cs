@@ -47,6 +47,65 @@ namespace TheShedding.Network
         private Inventory inventory;
         private float lastStatusEnd, lastStunEnd, lastSlowEnd, lastAttackEnd, lastSkillEnd;
 
+        // 세션 및 라운드 수명 안에서만 보관한다. 만료 시각은 서버 시간 기준이다.
+        private sealed class ResumeData
+        {
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public State Snapshot;
+            public System.Collections.Generic.List<int> Items;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameManager,
+            System.Collections.Generic.Dictionary<string, ResumeData>> saved = new();
+
+        internal static void ClearSaved(GameManager manager) => saved.Remove(manager);
+
+        private void SaveForReconnect()
+        {
+            if (game == null || NetworkManager.ShutdownInProgress || string.IsNullOrEmpty(playerId)
+                || !game.CanSpawnInRound(playerId) || !character.IsAlive()) return;
+            var snapshot = state.Value;
+            snapshot.Life = character.CurrentLifeSegments;
+            snapshot.Status = character.CurrentStatusEffect;
+            snapshot.Sitting = character.IsSitting;
+            snapshot.Lying = character.IsLying;
+            snapshot.StatusEnd = Deadline(character.StatusEffectEndTime);
+            snapshot.SlowEnd = Deadline(character.TrapSlowEndTime);
+            snapshot.StunEnd = Deadline(family != null ? family.FlashlightStunEndTime : 0f);
+            snapshot.AttackEnd = Deadline(family != null ? family.AttackCooldownEndTime : 0f);
+            snapshot.SkillEnd = Deadline(family != null ? family.SkillCooldownEndTime : robber?.SkillCooldownEndTime ?? 0f);
+            saved.GetOrCreateValue(game)[playerId] = new ResumeData
+            {
+                Position = transform.position, Rotation = transform.rotation, Snapshot = snapshot,
+                Items = inventory == null ? null : new System.Collections.Generic.List<int>(inventory.ItemIds)
+            };
+        }
+
+        private double Deadline(float end) => NetworkManager.ServerTime.Time + Mathf.Max(0f, end - Time.time);
+
+        internal void RestoreBeforeSpawn(GameManager manager, string id, double now)
+        {
+            if (!manager.CanSpawnInRound(id) || !saved.TryGetValue(manager, out var cache)
+                || !cache.Remove(id, out var data)) return;
+            transform.SetPositionAndRotation(data.Position, data.Rotation);
+            var previous = data.Snapshot;
+            float Left(double end) => (float)Math.Max(0d, end - now);
+            var status = previous.StatusEnd <= now && previous.Status != StatusEffect.KnockedDown
+                ? StatusEffect.None : previous.Status;
+            character.ApplyReplicatedState(previous.Life, status, Left(previous.StatusEnd),
+                Left(previous.SlowEnd), previous.Sitting, previous.Lying);
+            if (family != null)
+            {
+                family.SynchronizeFlashlightStun(Left(previous.StunEnd));
+                family.SynchronizeAttackCooldown(Left(previous.AttackEnd));
+                family.SynchronizeSkillCooldown(Left(previous.SkillEnd));
+            }
+            if (robber != null) robber.SynchronizeSkillCooldown(Left(previous.SkillEnd));
+            // NetworkInventory와 도난 집계가 초기 목록을 한 번만 읽도록 스폰 전에 복원한다.
+            if (data.Items != null && TryGetComponent<Inventory>(out var bag)) bag.SetItems(data.Items);
+        }
+
         private void Awake()
         {
             character = GetComponent<BaseCharacterController>();
@@ -75,7 +134,11 @@ namespace TheShedding.Network
 
         public override void OnNetworkDespawn()
         {
-            if (IsServer) UnbindGameEvents();
+            if (IsServer)
+            {
+                SaveForReconnect();
+                UnbindGameEvents();
+            }
             state.OnValueChanged -= HandleChanged;
             if (family != null) family.OnAttackStarted -= HandleAttack;
             character.NetworkSimulation = false;

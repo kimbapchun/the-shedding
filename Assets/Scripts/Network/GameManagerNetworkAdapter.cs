@@ -51,14 +51,16 @@ namespace TheShedding.Network
         {
             public FixedString64Bytes Id;
             public Role Role;
+            public double ReconnectUntil;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Id);
                 serializer.SerializeValue(ref Role);
+                serializer.SerializeValue(ref ReconnectUntil);
             }
 
-            public bool Equals(Player other) => Id.Equals(other.Id) && Role == other.Role;
+            public bool Equals(Player other) => Id.Equals(other.Id) && Role == other.Role && ReconnectUntil == other.ReconnectUntil;
         }
 
         private struct Round : INetworkSerializable, IEquatable<Round>
@@ -109,6 +111,9 @@ namespace TheShedding.Network
             NetworkManager.OnClientConnectedCallback += HandleConnected;
             NetworkManager.OnClientDisconnectCallback += HandleDisconnected;
             game.OnRoleAssigned += PublishRole;
+            game.OnPlayerDisconnected += PublishDisconnect;
+            game.OnPlayerReconnected += ClearDisconnect;
+            game.OnPlayerDisconnectExpired += ClearDisconnect;
             game.OnRoleUnassigned += PublishRoleRemoved;
             game.OnStateChanged += PublishState;
             game.OnRoundEndTimeChanged += PublishDeadline;
@@ -125,6 +130,9 @@ namespace TheShedding.Network
                 NetworkManager.OnClientConnectedCallback -= HandleConnected;
                 NetworkManager.OnClientDisconnectCallback -= HandleDisconnected;
                 game.OnRoleAssigned -= PublishRole;
+                game.OnPlayerDisconnected -= PublishDisconnect;
+                game.OnPlayerReconnected -= ClearDisconnect;
+                game.OnPlayerDisconnectExpired -= ClearDisconnect;
                 game.OnRoleUnassigned -= PublishRoleRemoved;
                 game.OnStateChanged -= PublishState;
                 game.OnRoundEndTimeChanged -= PublishDeadline;
@@ -148,7 +156,45 @@ namespace TheShedding.Network
         {
             if (!Enum.IsDefined(typeof(Role), role)) return;
             if (connectedPlayers.TryGetValue(rpcParams.Receive.SenderClientId, out var playerId))
-                game.TrySelectRole(playerId, role);
+            {
+                bool accepted = game.TrySelectRole(playerId, role);
+                RoleResultRpc(accepted, RpcTarget.Single(rpcParams.Receive.SenderClientId, RpcTargetUse.Temp));
+            }
+        }
+
+        public float RoleRejectedUntil { get; private set; }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        private void RoleResultRpc(bool accepted, RpcParams target = default)
+        {
+            RoleRejectedUntil = accepted ? 0f : Time.unscaledTime + 3f;
+        }
+
+        private void PublishDisconnect(string id, float deadline)
+        {
+            int index = FindPlayer(new FixedString64Bytes(id));
+            if (index < 0) return;
+            var entry = players[index];
+            entry.ReconnectUntil = deadline <= 0f ? 0d : NetworkManager.ServerTime.Time + deadline - Time.time;
+            players[index] = entry;
+        }
+
+        private void ClearDisconnect(string id) => PublishDisconnect(id, 0f);
+
+        public int ReconnectSeconds(string id)
+        {
+            int index = FindPlayer(new FixedString64Bytes(id));
+            if (index < 0 || players[index].ReconnectUntil <= 0d) return 0;
+            return Mathf.Max(0, Mathf.CeilToInt((float)(players[index].ReconnectUntil - NetworkManager.ServerTime.Time)));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void LeaveRoundRpc(RpcParams context = default)
+        {
+            ulong sender = context.Receive.SenderClientId;
+            if (sender == NetworkManager.ServerClientId || !connectedPlayers.TryGetValue(sender, out var id)) return;
+            if (game.State == GameState.InProgress) game.ReportPlayerDied(id);
+            NetworkManager.DisconnectClient(sender);
         }
 
         private void HandleConnected(ulong clientId)
@@ -172,6 +218,8 @@ namespace TheShedding.Network
             if (!IsServer) return;
             StopAllCoroutines();
             game.ResetForNewRound();
+            for (int i = 0; i < players.Count; i++)
+                if (players[i].ReconnectUntil != 0) ClearDisconnect(players[i].Id.ToString());
             for (int i = players.Count - 1; i >= 0; i--)
             {
                 var playerId = players[i].Id.ToString();

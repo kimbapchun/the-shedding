@@ -105,7 +105,11 @@ namespace TheShedding.Network
                 // 로비로 돌아온 경우. 캐릭터는 씬과 함께 파괴되었으므로 명단만 비운다.
                 // 비우지 않으면 다음 판에서 "이미 스폰됨"으로 걸러져 아무도 나타나지 않는다.
                 ClearRoster();
-                if (roundAdapter != null) roundAdapter.ResetInLobby();
+                if (roundAdapter != null)
+                {
+                    NetworkCharacterState.ClearSaved(roundAdapter.GetComponent<GameManager>());
+                    roundAdapter.ResetInLobby();
+                }
                 return;
             }
 
@@ -257,6 +261,8 @@ namespace TheShedding.Network
             // destroyWithScene을 켜야 로비로 돌아갈 때 캐릭터가 따라오지 않는다.
             // SpawnAsPlayerObject는 소유권 이전에 더해 IsPlayerObject를 세워주므로,
             // 클라이언트가 NetworkManager.LocalClient.PlayerObject로 자기 캐릭터를 찾을 수 있다.
+            if (roundAdapter != null && instance.TryGetComponent<NetworkCharacterState>(out var state))
+                state.RestoreBeforeSpawn(GameManager.Instance, playerId, m_NetworkManager.ServerTime.Time);
             networkObject.SpawnAsPlayerObject(clientId, destroyWithScene: true);
 
             m_SpawnIndexByClientId[clientId] = spawnIndex;
