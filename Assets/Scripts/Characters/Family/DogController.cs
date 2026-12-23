@@ -55,10 +55,64 @@ namespace TheShedding.Characters
             return hit;
         }
 
+        private readonly Dictionary<RobberController, Vector3> previousPositions = new();
+        private readonly Dictionary<RobberController, float> heard = new();
+        private readonly List<Vector3> marks = new();
+        private float nextSample, visibleUntil;
+        public event System.Action<Vector3[]> OnBarked;
+
+        // 원격 캐릭터의 컨트롤러는 비활성 상태이므로 서버 복제 위치에서 이동 소음을 샘플링한다.
+        public void SampleNoise()
+        {
+            if (Time.time < nextSample || !IsAlive()) return;
+            nextSample = Time.time + 0.2f;
+            foreach (var robber in FindObjectsByType<RobberController>(FindObjectsSortMode.None))
+            {
+                var point = robber.transform.position;
+                if (previousPositions.TryGetValue(robber, out var last)
+                    && (point - last).sqrMagnitude > 0.01f && !robber.IsSitting && !robber.IsLying)
+                    heard[robber] = Time.time;
+                previousPositions[robber] = point;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (!NetworkSimulation) SampleNoise();
+        }
+
         protected override bool UseSkill()
         {
-            // TODO: SoundDetectionSystem.RevealNearbyNoise(transform.position, barkRadius)
-            return false;
+            var points = new List<Vector3>();
+            foreach (var entry in heard)
+            {
+                var target = entry.Key;
+                if (target == null || !target.IsAlive() || target.IsSitting || target.IsLying
+                    || Time.time - entry.Value > 0.6f) continue;
+                var point = previousPositions[target];
+                if ((point - transform.position).sqrMagnitude <= barkRadius * barkRadius) points.Add(point);
+            }
+            if (NetworkSimulation) OnBarked?.Invoke(points.ToArray());
+            else ShowNoise(points.ToArray());
+            return true;
+        }
+
+        public void ShowNoise(Vector3[] points)
+        {
+            marks.Clear();
+            marks.AddRange(points);
+            visibleUntil = Time.time + 2f;
+        }
+
+        private void OnGUI()
+        {
+            if (Time.time >= visibleUntil || !IsAlive() || Camera.main == null) return;
+            if (marks.Count == 0) GUI.Box(new Rect(Screen.width / 2f - 75, 96, 150, 28), "No noise nearby");
+            foreach (var point in marks)
+            {
+                var p = Camera.main.WorldToScreenPoint(point + Vector3.up);
+                if (p.z > 0f) GUI.Box(new Rect(p.x - 32, Screen.height - p.y - 14, 64, 28), "Noise!");
+            }
         }
 
         protected override void OnDrawGizmosSelected()

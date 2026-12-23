@@ -121,6 +121,7 @@ namespace TheShedding.Network
             character.NetworkSimulation = true;
             if (IsServer)
             {
+                if (character is DogController dog) dog.OnBarked += SendNoise;
                 BindGameEvents();
                 Publish(true);
                 if (family != null) family.OnAttackStarted += HandleAttack;
@@ -136,6 +137,7 @@ namespace TheShedding.Network
         {
             if (IsServer)
             {
+                if (character is DogController dog) dog.OnBarked -= SendNoise;
                 SaveForReconnect();
                 UnbindGameEvents();
             }
@@ -180,9 +182,18 @@ namespace TheShedding.Network
         private void ReportItemAdded(int id, int _) => game.ReportItemCountChanged(playerId, id, 1);
         private void ReportItemRemoved(int id, int _) => game.ReportItemCountChanged(playerId, id, -1);
 
+        private void SendNoise(Vector3[] points) => ShowNoiseRpc(points);
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void ShowNoiseRpc(Vector3[] points)
+        {
+            if (character is DogController dog) dog.ShowNoise(points);
+        }
+
         private void LateUpdate()
         {
             if (!IsSpawned || !IsServer) return;
+            if (character is DogController dog && game != null && game.State == GameState.InProgress) dog.SampleNoise();
             character.TickStatusEffects();
             Publish(false);
         }
