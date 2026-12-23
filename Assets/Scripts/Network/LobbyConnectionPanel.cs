@@ -1,3 +1,4 @@
+using TheShedding.GameManagement;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -88,6 +89,42 @@ namespace TheShedding.Network
         private void HandleClientClicked()
         {
             m_Connection.StartClient(joinCodeInput.text);
+        }
+
+        private static readonly Role[] Choices = { Role.Robber, Role.Mother, Role.Father, Role.Baby, Role.Dog };
+
+        private void OnGUI()
+        {
+            var game = GameManager.Instance;
+            if (m_Connection == null || m_Connection.State != ConnectionState.Connected || game == null
+                || game.State != GameState.Waiting || !game.TryGetComponent<GameManagerNetworkAdapter>(out var adapter)
+                || !adapter.IsSpawned) return;
+            int slots = Mathf.Max(0, game.RequiredRobbers - game.CountByRole(Role.Robber));
+            int count = game.RegisteredPlayerIds.Count;
+            GUILayout.BeginArea(new Rect(12, 12, 234, Mathf.Min(410, Screen.height - 24)), GUI.skin.box);
+            GUILayout.Label($"PLAYERS  {count}  |  Robber slots: {slots}");
+            int number = 0;
+            foreach (string id in game.RegisteredPlayerIds)
+            {
+                number++;
+                string who = id == m_Connection.LocalPlayerId ? "You" : $"Player {number}";
+                Role role = game.GetRole(id);
+                GUILayout.Label(who + "  /  " + (role == Role.Unassigned ? "Auto" : role.ToString()));
+            }
+            GUILayout.Space(6);
+            GUILayout.Label("Choose a role");
+            bool enabledBefore = GUI.enabled;
+            foreach (Role role in Choices)
+            {
+                bool mine = game.GetRole(m_Connection.LocalPlayerId) == role;
+                bool full = role == Role.Robber ? slots == 0 : game.CountByRole(role) > 0;
+                GUI.enabled = enabledBefore && !mine && !full;
+                if (GUILayout.Button(role + (mine ? "  /  You" : full ? "  /  Full" : ""))) adapter.RequestRole(role);
+            }
+            GUI.enabled = enabledBefore;
+            GUILayout.Label(Time.unscaledTime < adapter.RoleRejectedUntil ? "Role unavailable. Choose again."
+                : game.AreAllPlayersReady() ? "All roles ready" : "Host starts with auto-assignment");
+            GUILayout.EndArea();
         }
 
         private void HandleStartGameClicked()
