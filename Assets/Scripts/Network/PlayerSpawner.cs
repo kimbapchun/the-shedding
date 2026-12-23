@@ -107,7 +107,6 @@ namespace TheShedding.Network
                 ClearRoster();
                 if (roundAdapter != null)
                 {
-                    NetworkCharacterState.ClearSaved(roundAdapter.GetComponent<GameManager>());
                     roundAdapter.ResetInLobby();
                 }
                 return;

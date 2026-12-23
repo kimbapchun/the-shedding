@@ -217,6 +217,7 @@ namespace TheShedding.Network
         {
             if (!IsServer) return;
             StopAllCoroutines();
+            NetworkCharacterState.ClearSaved(game);
             game.ResetForNewRound();
             for (int i = 0; i < players.Count; i++)
                 if (players[i].ReconnectUntil != 0) ClearDisconnect(players[i].Id.ToString());
