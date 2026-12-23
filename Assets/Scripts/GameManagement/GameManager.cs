@@ -71,6 +71,12 @@ namespace TheShedding.GameManagement
 
         public int StolenCountGoal => stolenCountGoal;
 
+        public bool CountsAsStolen(int itemId)
+        {
+            var item = itemDatabase != null ? itemDatabase.Get(itemId) : null;
+            return item != null && item.countsAsStolen;
+        }
+
         public IReadOnlyCollection<string> RegisteredPlayerIds => registeredPlayerIds;
 
         // ── 이벤트 (어댑터가 구독해 NetworkVariable에 반영) ──────────────

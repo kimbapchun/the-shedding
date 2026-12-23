@@ -133,6 +133,28 @@ namespace TheShedding.Network
             // 자동 배정이 이미 선택된 역할을 가져가지 않도록 선택한 사람부터 스폰한다.
             foreach (var clientId in clients.OrderBy(id => GetSelectedRole(ResolvePlayerId(id)) == Role.Unassigned))
                 SpawnFor(clientId);
+            if (roundAdapter != null) StartCoroutine(CheckTheftTargets(roundAdapter));
+        }
+
+        private System.Collections.IEnumerator CheckTheftTargets(GameManagerNetworkAdapter adapter)
+        {
+            // 씬 아이템의 Start에서 스포너를 주입한 다음 서버에서 한 번만 점검한다.
+            yield return null;
+            if (adapter == null || !adapter.IsSpawned || !adapter.IsServer) yield break;
+            var game = adapter.GetComponent<GameManager>();
+            if (game.State != GameState.InProgress) yield break;
+            var robbers = FindObjectsByType<RobberController>(FindObjectsSortMode.None);
+            int available = 0;
+            foreach (var pickup in FindObjectsByType<TheShedding.Interactables.ItemPickup>(FindObjectsSortMode.None))
+            {
+                if (!pickup.isActiveAndEnabled || pickup.Spawner == null || !game.CountsAsStolen(pickup.ItemId)
+                    || !pickup.TryGetComponent<NetworkObject>(out var obj) || !obj.IsSpawned
+                    || !pickup.GetComponentsInChildren<Collider>().Any(c => c.enabled)) continue;
+                if (robbers.Any(r => r.IsAlive() && pickup.CanInteract(r))) available++;
+            }
+            string report = $"[TheftCheck] 활성 도난 대상 {available}, 보유 {game.StolenCount}, 목표 {game.StolenCountGoal}";
+            if (available + game.StolenCount < game.StolenCountGoal) Debug.LogWarning(report, this);
+            else Debug.Log(report, this);
         }
 
         /// <summary>
