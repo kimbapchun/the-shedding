@@ -398,7 +398,7 @@ namespace TheShedding.Characters
 
         public bool IsAlive() => CurrentLifeSegments > 0;
         protected virtual bool CanAct() => IsAlive()
-            && (!NetworkSimulation || GameManager.Instance == null || !GameManager.Instance.RoundFinished);
+            && (GameManager.Instance == null || !GameManager.Instance.RoundFinished);
 
         protected virtual void OnDamageTaken(int amount) { }
         protected virtual void OnHealTaken(int amount) { }

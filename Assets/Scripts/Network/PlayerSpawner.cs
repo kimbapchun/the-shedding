@@ -119,7 +119,7 @@ namespace TheShedding.Network
             if (roundAdapter != null)
             {
                 RefreshPrefabs();
-                if (!BeginRound(GameManager.Instance, clients))
+                if (!roundAdapter.BeginRound(clients.Select(ResolvePlayerId).ToArray(), prefabs))
                 {
                     Debug.LogError("[PlayerSpawner] 참가자에게 역할을 배정할 수 없어 라운드를 시작하지 못했습니다.");
                     return;
@@ -198,8 +198,7 @@ namespace TheShedding.Network
         private void SpawnRoundManager()
         {
             if (gameManagerPrefab == null) return;
-            roundAdapter = Instantiate(gameManagerPrefab);
-            roundAdapter.NetworkObject.Spawn(destroyWithScene: false);
+            roundAdapter = GameManagerNetworkAdapter.SpawnForSession(gameManagerPrefab);
         }
 
         private void RefreshPrefabs()
@@ -211,32 +210,6 @@ namespace TheShedding.Network
                 var role = CharacterRole.Resolve(entry.Prefab.GetComponent<BaseCharacterController>());
                 if (role != Role.Unassigned) prefabs.TryAdd(role, entry.Prefab);
             }
-        }
-
-        private static readonly Role[] FamilyRoles = { Role.Mother, Role.Baby, Role.Father, Role.Dog };
-
-        private bool BeginRound(GameManager game, List<ulong> clients)
-        {
-            var playerIds = clients.Select(ResolvePlayerId).ToArray();
-            // 빈 자리에 강도를 먼저 배정한다. 선택 인원이 바뀐 경우에만 기존 역할을 조정한다.
-            if (prefabs.ContainsKey(Role.Robber))
-            {
-                foreach (var id in playerIds.OrderBy(id => game.GetRole(id) != Role.Unassigned))
-                {
-                    if (game.CountByRole(Role.Robber) >= game.RequiredRobbers) break;
-                    game.TrySelectRole(id, Role.Robber);
-                }
-            }
-
-            foreach (var id in playerIds)
-            {
-                var current = game.GetRole(id);
-                if (current == Role.Robber && game.CountByRole(Role.Robber) <= game.RequiredRobbers) continue;
-                if (current != Role.Robber && prefabs.ContainsKey(current)) continue;
-                foreach (var role in FamilyRoles)
-                    if (prefabs.ContainsKey(role) && game.TrySelectRole(id, role)) break;
-            }
-            return playerIds.All(id => prefabs.ContainsKey(game.GetRole(id))) && game.BeginRound();
         }
 
         // ── 스폰 ─────────────────────────────────────────────────────────

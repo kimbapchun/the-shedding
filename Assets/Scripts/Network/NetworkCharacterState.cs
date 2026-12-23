@@ -41,6 +41,7 @@ namespace TheShedding.Network
         private FamilyController family;
         private RobberController robber;
         private bool usesTrapCooldown;
+        private ConnectionApprovalHandler approval;
         private GameManager game;
         private string playerId;
         private Inventory inventory;
@@ -51,7 +52,9 @@ namespace TheShedding.Network
             character = GetComponent<BaseCharacterController>();
             family = character as FamilyController;
             robber = character as RobberController;
-            usesTrapCooldown = GetComponent<MotherNetworkAdapter>() != null;
+            usesTrapCooldown = character.Role == Role.Mother;
+            var manager = Unity.Netcode.NetworkManager.Singleton;
+            if (manager != null) approval = manager.GetComponent<ConnectionApprovalHandler>();
         }
 
         public override void OnNetworkSpawn()
@@ -82,7 +85,8 @@ namespace TheShedding.Network
         {
             game = GameManager.Instance;
             if (game == null || !NetworkObject.IsPlayerObject) return;
-            var approval = NetworkManager.GetComponent<ConnectionApprovalHandler>();
+            if (approval == null || approval.gameObject != NetworkManager.gameObject)
+                approval = NetworkManager.GetComponent<ConnectionApprovalHandler>();
             if (approval == null || !approval.TryGetPlayerId(OwnerClientId, out playerId)) return;
 
             character.OnDied += ReportDeath;

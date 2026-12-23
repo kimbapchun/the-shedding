@@ -38,7 +38,6 @@ namespace TheShedding.UI
             }
             if (missionHUD != null)
             {
-                missionHUD.ShowRole(character != null ? character.Role : Role.Unassigned);
                 missionHUD.Bind(gameManager);
             }
         }

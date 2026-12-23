@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -11,6 +12,41 @@ namespace TheShedding.Network
     [RequireComponent(typeof(GameManager))]
     public sealed class GameManagerNetworkAdapter : NetworkBehaviour
     {
+        [SerializeField, Min(0f)] private float returnToLobbyDelaySeconds = 10f;
+
+        internal static GameManagerNetworkAdapter SpawnForSession(GameManagerNetworkAdapter prefab)
+        {
+            var instance = Instantiate(prefab);
+            instance.NetworkObject.Spawn(destroyWithScene: false);
+            return instance;
+        }
+
+        private static readonly Role[] FamilyRoles = { Role.Mother, Role.Baby, Role.Father, Role.Dog };
+
+        internal bool BeginRound(string[] playerIds, IReadOnlyDictionary<Role, GameObject> prefabs)
+        {
+            if (!IsServer || game.State != GameState.Waiting) return false;
+            // 빈 자리에 강도를 먼저 배정한다. 선택 인원이 바뀐 경우에만 기존 역할을 조정한다.
+            if (prefabs.ContainsKey(Role.Robber))
+            {
+                foreach (var id in playerIds.OrderBy(id => game.GetRole(id) != Role.Unassigned))
+                {
+                    if (game.CountByRole(Role.Robber) >= game.RequiredRobbers) break;
+                    game.TrySelectRole(id, Role.Robber);
+                }
+            }
+
+            foreach (var id in playerIds)
+            {
+                var current = game.GetRole(id);
+                if (current == Role.Robber && game.CountByRole(Role.Robber) <= game.RequiredRobbers) continue;
+                if (current != Role.Robber && prefabs.ContainsKey(current)) continue;
+                foreach (var role in FamilyRoles)
+                    if (prefabs.ContainsKey(role) && game.TrySelectRole(id, role)) break;
+            }
+            return playerIds.All(id => prefabs.ContainsKey(game.GetRole(id))) && game.BeginRound();
+        }
+
         private struct Player : INetworkSerializable, IEquatable<Player>
         {
             public FixedString64Bytes Id;
@@ -215,7 +251,7 @@ namespace TheShedding.Network
         {
             var loader = NetworkManager.GetComponent<NetworkSceneLoader>();
             if (loader == null) yield break;
-            yield return new WaitForSecondsRealtime(10f);
+            yield return new WaitForSecondsRealtime(returnToLobbyDelaySeconds);
             if (IsSpawned && IsServer && !NetworkManager.ShutdownInProgress && loader != null
                 && game.RoundFinished)
                 loader.LoadLobbyScene();

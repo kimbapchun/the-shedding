@@ -25,18 +25,7 @@ namespace TheShedding.UI.HUD
         [SerializeField] private string robberWinLabel = "Robber Win";
 
         private GameManager boundGameManager;
-        private TMP_Text roleLabel;
         private TMP_Text resultLabel;
-
-        public void ShowRole(Role role)
-        {
-            if (timerText == null) return;
-            if (roleLabel == null)
-                roleLabel = CreateLabel("Local role", new Vector2(0f, 0f),
-                    new Vector2(232f, 267f), new Vector2(380f, 44f), 23);
-            roleLabel.transform.parent.gameObject.SetActive(role != Role.Unassigned);
-            roleLabel.text = role.ToString();
-        }
 
         private TMP_Text CreateLabel(string title, Vector2 anchor, Vector2 offset, Vector2 size, int fontSize)
         {
