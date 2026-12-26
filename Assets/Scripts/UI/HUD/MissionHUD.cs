@@ -1,5 +1,6 @@
 using TheShedding.GameManagement;
 using TMPro;
+using UnityEngine.UI;
 using UnityEngine;
 
 namespace TheShedding.UI.HUD
@@ -24,6 +25,43 @@ namespace TheShedding.UI.HUD
         [SerializeField] private string robberWinLabel = "Robber Win";
 
         private GameManager boundGameManager;
+        private TMP_Text resultLabel;
+
+        private TMP_Text CreateLabel(string title, Vector2 anchor, Vector2 offset, Vector2 size, int fontSize)
+        {
+            var panel = new GameObject(title, typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)panel.transform;
+            rect.SetParent(GetComponentInParent<Canvas>().transform, false);
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.anchoredPosition = offset;
+            rect.sizeDelta = size;
+            var background = panel.GetComponent<Image>();
+            background.raycastTarget = false;
+            background.color = new Color(0.04f, 0.06f, 0.09f, 0.86f);
+            var text = new GameObject("Label", typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            text.rectTransform.SetParent(rect, false);
+            text.rectTransform.anchorMin = Vector2.zero;
+            text.rectTransform.anchorMax = Vector2.one;
+            text.rectTransform.sizeDelta = Vector2.zero;
+            text.font = timerText.font;
+            text.fontSize = fontSize;
+            text.alignment = TextAlignmentOptions.Center;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private void RenderResult()
+        {
+            bool finished = boundGameManager != null && boundGameManager.RoundFinished;
+            if (finished && resultLabel == null)
+                resultLabel = CreateLabel("Round result", Vector2.one * 0.5f,
+                    Vector2.zero, new Vector2(560f, 160f), 42);
+            if (resultLabel == null) return;
+            resultLabel.transform.parent.gameObject.SetActive(finished);
+            if (!finished) return;
+            var winner = boundGameManager.State == GameState.FamilyWin ? familyWinLabel : robberWinLabel;
+            resultLabel.text = winner + "\n<size=22>Returning to lobby...</size>";
+        }
 
         // 1초 단위로 양자화된 마지막 표시값. 같으면 TMP 세팅 자체를 생략해 GC를 피한다.
         private int lastMinutes = -1;
@@ -32,7 +70,10 @@ namespace TheShedding.UI.HUD
         public void Bind(GameManager gameManager)
         {
             Unbind();
+            lastMinutes = -1;
+            lastSeconds = -1;
             boundGameManager = gameManager;
+            RenderResult();
             if (boundGameManager == null) return;
 
             boundGameManager.OnStateChanged += HandleStateChanged;
@@ -59,7 +100,11 @@ namespace TheShedding.UI.HUD
             RenderTimer();
         }
 
-        private void HandleStateChanged(GameState state) => RenderTimer();
+        private void HandleStateChanged(GameState state)
+        {
+            RenderResult();
+            RenderTimer();
+        }
         private void HandleRoundEndTimeChanged(float endTime) => RenderTimer();
         private void HandleStolenCountChanged(int count) => RenderStolenCount(count);
 

@@ -1,0 +1,300 @@
+using System.Linq;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TheShedding.GameManagement;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace TheShedding.Network
+{
+    [RequireComponent(typeof(GameManager))]
+    public sealed class GameManagerNetworkAdapter : NetworkBehaviour
+    {
+        [SerializeField, Min(0f)] private float returnToLobbyDelaySeconds = 10f;
+
+        internal static GameManagerNetworkAdapter SpawnForSession(GameManagerNetworkAdapter prefab)
+        {
+            var instance = Instantiate(prefab);
+            instance.NetworkObject.Spawn(destroyWithScene: false);
+            return instance;
+        }
+
+        private static readonly Role[] FamilyRoles = { Role.Mother, Role.Baby, Role.Father, Role.Dog };
+
+        internal bool BeginRound(string[] playerIds, IReadOnlyDictionary<Role, GameObject> prefabs)
+        {
+            if (!IsServer || game.State != GameState.Waiting) return false;
+            // 빈 자리에 강도를 먼저 배정한다. 선택 인원이 바뀐 경우에만 기존 역할을 조정한다.
+            if (prefabs.ContainsKey(Role.Robber))
+            {
+                foreach (var id in playerIds.OrderBy(id => game.GetRole(id) != Role.Unassigned))
+                {
+                    if (game.CountByRole(Role.Robber) >= game.RequiredRobbers) break;
+                    game.TrySelectRole(id, Role.Robber);
+                }
+            }
+
+            foreach (var id in playerIds)
+            {
+                var current = game.GetRole(id);
+                if (current == Role.Robber && game.CountByRole(Role.Robber) <= game.RequiredRobbers) continue;
+                if (current != Role.Robber && prefabs.ContainsKey(current)) continue;
+                foreach (var role in FamilyRoles)
+                    if (prefabs.ContainsKey(role) && game.TrySelectRole(id, role)) break;
+            }
+            return playerIds.All(id => prefabs.ContainsKey(game.GetRole(id))) && game.BeginRound();
+        }
+
+        private struct Player : INetworkSerializable, IEquatable<Player>
+        {
+            public FixedString64Bytes Id;
+            public Role Role;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref Id);
+                serializer.SerializeValue(ref Role);
+            }
+
+            public bool Equals(Player other) => Id.Equals(other.Id) && Role == other.Role;
+        }
+
+        private struct Round : INetworkSerializable, IEquatable<Round>
+        {
+            public GameState State;
+            public double EndsAt;
+            public int StolenCount;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref State);
+                serializer.SerializeValue(ref EndsAt);
+                serializer.SerializeValue(ref StolenCount);
+            }
+
+            public bool Equals(Round other) => State == other.State
+                && EndsAt == other.EndsAt && StolenCount == other.StolenCount;
+        }
+
+        private const float DeadlineTolerance = 0.25f;
+
+        private readonly NetworkVariable<Round> round = new();
+        private NetworkList<Player> players;
+        // 승인 핸들러가 끊김 콜백에서 먼저 매핑을 지워도 게임 명단을 갱신할 수 있다.
+        private readonly Dictionary<ulong, string> connectedPlayers = new();
+        private GameManager game;
+        private ConnectionApprovalHandler approval;
+
+        private void Awake()
+        {
+            game = GetComponent<GameManager>();
+            players = new NetworkList<Player>();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            game.IsMirror = !IsServer;
+            if (!IsServer)
+            {
+                players.OnListChanged += ApplyPlayerChange;
+                round.OnValueChanged += ApplyRoundChange;
+                foreach (var player in players) ApplyPlayer(player);
+                ApplyRound(round.Value, applyDeadline: true);
+                return;
+            }
+
+            approval = NetworkManager.GetComponent<ConnectionApprovalHandler>();
+            NetworkManager.OnClientConnectedCallback += HandleConnected;
+            NetworkManager.OnClientDisconnectCallback += HandleDisconnected;
+            game.OnRoleAssigned += PublishRole;
+            game.OnRoleUnassigned += PublishRoleRemoved;
+            game.OnStateChanged += PublishState;
+            game.OnRoundEndTimeChanged += PublishDeadline;
+            game.OnStolenCountChanged += PublishStolenCount;
+
+            foreach (ulong clientId in NetworkManager.ConnectedClientsIds) HandleConnected(clientId);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            StopAllCoroutines();
+            if (IsServer)
+            {
+                NetworkManager.OnClientConnectedCallback -= HandleConnected;
+                NetworkManager.OnClientDisconnectCallback -= HandleDisconnected;
+                game.OnRoleAssigned -= PublishRole;
+                game.OnRoleUnassigned -= PublishRoleRemoved;
+                game.OnStateChanged -= PublishState;
+                game.OnRoundEndTimeChanged -= PublishDeadline;
+                game.OnStolenCountChanged -= PublishStolenCount;
+                connectedPlayers.Clear();
+            }
+            else
+            {
+                players.OnListChanged -= ApplyPlayerChange;
+                round.OnValueChanged -= ApplyRoundChange;
+            }
+        }
+
+        public void RequestRole(Role role)
+        {
+            if (IsSpawned && IsClient) SelectRoleRpc(role);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void SelectRoleRpc(Role role, RpcParams rpcParams = default)
+        {
+            if (!Enum.IsDefined(typeof(Role), role)) return;
+            if (connectedPlayers.TryGetValue(rpcParams.Receive.SenderClientId, out var playerId))
+                game.TrySelectRole(playerId, role);
+        }
+
+        private void HandleConnected(ulong clientId)
+        {
+            if (approval == null || !approval.TryGetPlayerId(clientId, out var playerId)) return;
+            if (!connectedPlayers.TryAdd(clientId, playerId)) return;
+
+            if (game.State == GameState.Waiting) Register(playerId);
+            else game.MarkReconnected(playerId);
+        }
+
+        private void HandleDisconnected(ulong clientId)
+        {
+            if (NetworkManager.ShutdownInProgress || !connectedPlayers.Remove(clientId, out var playerId)) return;
+            if (game.State == GameState.InProgress) game.MarkDisconnected(playerId);
+            else if (game.State == GameState.Waiting) RemoveFromRoster(playerId);
+        }
+
+        internal void ResetInLobby()
+        {
+            if (!IsServer) return;
+            StopAllCoroutines();
+            game.ResetForNewRound();
+            for (int i = players.Count - 1; i >= 0; i--)
+            {
+                var playerId = players[i].Id.ToString();
+                if (!connectedPlayers.ContainsValue(playerId)) RemoveFromRoster(playerId);
+            }
+            foreach (var playerId in connectedPlayers.Values) Register(playerId);
+        }
+
+        private void Register(string playerId)
+        {
+            var id = new FixedString64Bytes(playerId);
+            if (FindPlayer(id) >= 0) return;
+            game.RegisterPlayer(playerId);
+            players.Add(new Player { Id = id });
+        }
+
+        private void RemoveFromRoster(string playerId)
+        {
+            int index = FindPlayer(new FixedString64Bytes(playerId));
+            if (index < 0) return;
+            game.UnregisterPlayer(playerId);
+            players.RemoveAt(index);
+        }
+
+        private int FindPlayer(FixedString64Bytes id)
+        {
+            for (int i = 0; i < players.Count; i++)
+                if (players[i].Id.Equals(id)) return i;
+            return -1;
+        }
+
+        private void PublishRole(string playerId, Role role)
+        {
+            int index = FindPlayer(new FixedString64Bytes(playerId));
+            if (index < 0) return;
+            var player = players[index];
+            player.Role = role;
+            players[index] = player;
+        }
+
+        private void PublishRoleRemoved(string playerId, Role _) => PublishRole(playerId, Role.Unassigned);
+
+        private void ApplyPlayerChange(NetworkListEvent<Player> change)
+        {
+            switch (change.Type)
+            {
+                case NetworkListEvent<Player>.EventType.Add:
+                case NetworkListEvent<Player>.EventType.Value:
+                    ApplyPlayer(change.Value);
+                    break;
+                case NetworkListEvent<Player>.EventType.RemoveAt:
+                    var id = change.Value.Id.ToString();
+                    game.ApplyRoleUnassigned(id, game.GetRole(id));
+                    game.ApplyPlayerUnregistered(id);
+                    break;
+            }
+        }
+
+        private void ApplyPlayer(Player player)
+        {
+            var id = player.Id.ToString();
+            game.ApplyPlayerRegistered(id);
+            var currentRole = game.GetRole(id);
+            if (currentRole == player.Role) return;
+            game.ApplyRoleUnassigned(id, currentRole);
+            game.ApplyRoleAssigned(id, player.Role);
+        }
+
+        private void PublishState(GameState value)
+        {
+            var snapshot = round.Value;
+            snapshot.State = value;
+            round.Value = snapshot;
+            if (value == GameState.FamilyWin || value == GameState.RobberWin)
+                StartCoroutine(ReturnAfterResult());
+        }
+
+        private IEnumerator ReturnAfterResult()
+        {
+            var loader = NetworkManager.GetComponent<NetworkSceneLoader>();
+            if (loader == null) yield break;
+            yield return new WaitForSecondsRealtime(returnToLobbyDelaySeconds);
+            if (IsSpawned && IsServer && !NetworkManager.ShutdownInProgress && loader != null
+                && game.RoundFinished)
+                loader.LoadLobbyScene();
+        }
+
+        private void PublishDeadline(float value)
+        {
+            var snapshot = round.Value;
+            snapshot.EndsAt = value == 0f ? 0d : NetworkManager.ServerTime.Time + value - Time.time;
+            round.Value = snapshot;
+        }
+
+        private void PublishStolenCount(int value)
+        {
+            var snapshot = round.Value;
+            snapshot.StolenCount = value;
+            round.Value = snapshot;
+        }
+
+        private void ApplyRoundChange(Round previous, Round current)
+            => ApplyRound(current, applyDeadline: previous.EndsAt != current.EndsAt);
+
+        private float ToLocalEnd(double endsAt)
+            => endsAt == 0d ? 0f : Time.time + (float)(endsAt - NetworkManager.ServerTime.Time);
+
+        // 접속 직후에는 서버 시간이 아직 맞지 않아, 동기화된 뒤 어긋난 종료 시각을 바로잡는다.
+        private void Update()
+        {
+            if (!IsSpawned || IsServer || round.Value.EndsAt == 0d) return;
+            float localEnd = ToLocalEnd(round.Value.EndsAt);
+            if (Mathf.Abs(localEnd - game.RoundEndTime) > DeadlineTolerance) game.ApplyRoundEndTime(localEnd);
+        }
+
+        private void ApplyRound(Round current, bool applyDeadline)
+        {
+            if (applyDeadline)
+            {
+                game.ApplyRoundEndTime(ToLocalEnd(current.EndsAt));
+            }
+            game.ApplyStolenCount(current.StolenCount);
+            game.ApplyState(current.State);
+        }
+    }
+}

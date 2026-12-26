@@ -1,3 +1,4 @@
+using TMPro;
 using System;
 using TheShedding.Characters;
 using TheShedding.GameManagement;
@@ -12,6 +13,33 @@ namespace TheShedding.UI.HUD
     /// </summary>
     public class ProfilePortraitHUD : MonoBehaviour
     {
+        [SerializeField] private TMP_Text roleLabel;
+
+        private void RenderRole(Role role)
+        {
+            if (roleLabel == null && role != Role.Unassigned)
+            {
+                var parent = transform;
+                foreach (var child in GetComponentsInChildren<RectTransform>(true))
+                    if (child.name == "Border") { parent = child; break; }
+                var label = new GameObject("RoleLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+                label.transform.SetParent(parent, false);
+                roleLabel = label.GetComponent<TextMeshProUGUI>();
+                roleLabel.raycastTarget = false;
+                roleLabel.alignment = TextAlignmentOptions.Capline;
+                roleLabel.enableAutoSizing = true;
+                roleLabel.fontSizeMin = 10;
+                roleLabel.fontSizeMax = 23;
+                var rect = roleLabel.rectTransform;
+                rect.anchorMin = new Vector2(0.17f, 0.08f);
+                rect.anchorMax = new Vector2(0.84f, 0.22f);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
+            if (roleLabel == null) return;
+            roleLabel.text = role.ToString();
+            roleLabel.gameObject.SetActive(role != Role.Unassigned);
+        }
+
         [Header("Portrait")]
         [SerializeField] private Image portrait;
         [SerializeField] private RolePortrait[] rolePortraits;
@@ -46,10 +74,12 @@ namespace TheShedding.UI.HUD
 
             ApplyPortrait(boundCharacter.Role);
             RenderHealth(boundCharacter.CurrentLifeSegments, boundCharacter.MaxLifeSegments);
+            if (boundCharacter.CurrentLifeSegments <= 0) HandleDied();
         }
 
         public void Unbind()
         {
+            RenderRole(Role.Unassigned);
             if (boundCharacter == null) return;
             boundCharacter.OnLifeChanged -= HandleLifeChanged;
             boundCharacter.OnDied -= HandleDied;
@@ -69,13 +99,16 @@ namespace TheShedding.UI.HUD
 
         private void ApplyPortrait(Role role)
         {
+            RenderRole(role);
             if (portrait == null) return;
             portrait.color = livingPortraitTint;
+            portrait.enabled = false;
             foreach (var entry in rolePortraits)
             {
                 if (entry.role == role)
                 {
                     portrait.sprite = entry.sprite;
+                    portrait.enabled = entry.sprite != null;
                     return;
                 }
             }

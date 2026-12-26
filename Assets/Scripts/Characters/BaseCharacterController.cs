@@ -494,7 +494,8 @@ namespace TheShedding.Characters
         public void SetCamera(Camera camera) { cam = camera; }
 
         public bool IsAlive() => CurrentLifeSegments > 0;
-        protected virtual bool CanAct() => IsAlive();
+        protected virtual bool CanAct() => IsAlive()
+            && (GameManager.Instance == null || !GameManager.Instance.RoundFinished);
 
         protected virtual void OnDamageTaken(int amount) { }
         protected virtual void OnHealTaken(int amount) { }
