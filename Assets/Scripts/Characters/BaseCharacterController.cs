@@ -327,11 +327,10 @@ namespace TheShedding.Characters
             Vector3 origin = cam.transform.position;
             Vector3 forward = cam.transform.forward;
             Vector3 playerPos = transform.position;
-            Vector3 playerFwd = transform.forward;
 
             // 1차: 조준 Raycast. 3인칭 카메라가 캐릭터 뒤쪽에 있으면 Ray가 캐릭터 등 뒤의 콜라이더부터
-            // 지나가므로 RaycastNonAlloc으로 전체 hit을 받아 "캐릭터 앞쪽" + "벽보다 가까운 Interactable"만
-            // 선택한다. 열린 문(isTrigger)은 Interactable로 유효하지만 blocker(벽)로는 보지 않는다.
+            // 지나가므로 RaycastNonAlloc으로 전체 hit을 받아 "조준 방향 기준 플레이어 앞쪽" + "벽보다 가까운
+            // Interactable"만 선택한다. 열린 문(isTrigger)은 Interactable로 유효하지만 blocker(벽)로는 보지 않는다.
             int rayCount = Physics.RaycastNonAlloc(origin, forward, InteractRayBuffer,
                 interactRaycastDistance, interactBlockerMask, QueryTriggerInteraction.Collide);
             if (rayCount == InteractRayBuffer.Length)
@@ -342,7 +341,7 @@ namespace TheShedding.Characters
             for (int i = 0; i < rayCount; i++)
             {
                 var hit = InteractRayBuffer[i];
-                if (Vector3.Dot(hit.point - playerPos, playerFwd) < 0f) continue; // 캐릭터 등 뒤
+                if (Vector3.Dot(hit.point - playerPos, forward) < 0f) continue; // 조준 방향 기준 플레이어 뒤쪽
                 if (hit.collider.TryGetComponent<IInteractable>(out var t)
                     && IsWithinInteractRange(t) && t.CanInteract(this))
                 {
