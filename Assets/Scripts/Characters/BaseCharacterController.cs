@@ -129,6 +129,7 @@ namespace TheShedding.Characters
         // ── 물리 버퍼 (NonAlloc) ─────────────────────────────────────────
         private static readonly RaycastHit[] GroundHitBuffer = new RaycastHit[8];
         private static readonly Collider[] InteractBuffer = new Collider[16];
+        private static readonly RaycastHit[] InteractRayBuffer = new RaycastHit[16];
 
         // ── Unity 생명주기 ────────────────────────────────────────────────
 
@@ -323,17 +324,32 @@ namespace TheShedding.Characters
 
             Vector3 origin = cam.transform.position;
             Vector3 forward = cam.transform.forward;
+            Vector3 playerPos = transform.position;
+            Vector3 playerFwd = transform.forward;
 
-            // 1차: 조준 Raycast. interactBlockerMask로 Interactable+벽을 함께 검사해 Interactable이
-            // 벽 뒤에 있으면 벽이 먼저 맞도록 한다. hit이 Interactable이 아니면 조준이 벽에 막힌 것 → fallback.
-            if (Physics.Raycast(origin, forward, out var hit, interactRaycastDistance,
-                    interactBlockerMask, QueryTriggerInteraction.Collide))
+            // 1차: 조준 Raycast. 3인칭 카메라가 캐릭터 뒤쪽에 있으면 Ray가 캐릭터 등 뒤의 콜라이더부터
+            // 지나가므로 RaycastNonAlloc으로 전체 hit을 받아 "캐릭터 앞쪽" + "벽보다 가까운 Interactable"만
+            // 선택한다. 열린 문(isTrigger)은 Interactable로 유효하지만 blocker(벽)로는 보지 않는다.
+            int rayCount = Physics.RaycastNonAlloc(origin, forward, InteractRayBuffer,
+                interactRaycastDistance, interactBlockerMask, QueryTriggerInteraction.Collide);
+            IInteractable bestHit = null;
+            float bestHitDist = float.MaxValue;
+            float wallDist = float.MaxValue;
+            for (int i = 0; i < rayCount; i++)
             {
-                if (hit.collider.TryGetComponent<IInteractable>(out var target)
-                    && IsWithinInteractRange(target)
-                    && target.CanInteract(this))
-                    return target;
+                var hit = InteractRayBuffer[i];
+                if (Vector3.Dot(hit.point - playerPos, playerFwd) < 0f) continue; // 캐릭터 등 뒤
+                if (hit.collider.TryGetComponent<IInteractable>(out var t)
+                    && IsWithinInteractRange(t) && t.CanInteract(this))
+                {
+                    if (hit.distance < bestHitDist) { bestHitDist = hit.distance; bestHit = t; }
+                }
+                else if (!hit.collider.isTrigger)
+                {
+                    if (hit.distance < wallDist) wallDist = hit.distance;
+                }
             }
+            if (bestHit != null && bestHitDist <= wallDist) return bestHit;
 
             // 2차 fallback: 열린 문·회전한 콜라이더 때문에 Raycast가 비끗한 경우.
             // interactRadius 안 Interactable 중 pivot이 조준 벡터와 interactFallbackAngle 이내인 것 중
