@@ -19,6 +19,8 @@ namespace TheShedding.Characters
 
         [Header("Trap")]
         [SerializeField] private float trapPlacementOffset = 1.5f;
+        [Tooltip("함정 미리보기 전용 반투명 머티리얼. 비우면 프리팹의 원래 머티리얼을 쓴다.")]
+        [SerializeField] private Material previewMaterialOverride;
 
         [Header("Inventory")]
         [SerializeField] private ItemDatabase itemDatabase;
@@ -38,7 +40,6 @@ namespace TheShedding.Characters
         // 선택이 바뀔 때만 갱신되는 캐시. Update에서 매 프레임 database 조회를 피한다.
         private TrapItem selectedTrap;
         private GameObject trapPreviewInstance;
-        private readonly List<Material> previewMaterials = new();
 
         private static readonly Collider[] AttackBuffer = new Collider[8];
 
@@ -113,34 +114,16 @@ namespace TheShedding.Characters
             foreach (var mesh in trapPreviewInstance.GetComponentsInChildren<Renderer>(true))
             {
                 mesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                foreach (var mat in mesh.materials)
-                {
-                    if (mat == null) continue;
-                    previewMaterials.Add(mat);
-                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
-                    if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 2f);
-                    mat.SetOverrideTag("RenderType", "Transparent");
-                    mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                    mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                    mat.SetInt("_ZWrite", 0);
-                    mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                    mat.EnableKeyword("_ALPHABLEND_ON");
-                    mat.DisableKeyword("_ALPHATEST_ON");
-                    mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-                    string property = mat.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
-                    if (!mat.HasProperty(property)) continue;
-                    var tint = mat.GetColor(property);
-                    tint.a = 0.4f;
-                    mat.SetColor(property, tint);
-                }
+                if (previewMaterialOverride == null) continue;
+                var materials = mesh.sharedMaterials;
+                Array.Fill(materials, previewMaterialOverride);
+                mesh.sharedMaterials = materials;
             }
         }
 
         private void DestroyPreview()
         {
             if (trapPreviewInstance == null) return;
-            foreach (var mat in previewMaterials) Destroy(mat);
-            previewMaterials.Clear();
             Destroy(trapPreviewInstance);
             trapPreviewInstance = null;
         }

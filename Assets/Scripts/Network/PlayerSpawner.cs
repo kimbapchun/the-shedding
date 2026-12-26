@@ -23,6 +23,7 @@ namespace TheShedding.Network
     {
         [SerializeField, Min(1)] private int playersPerRobber = 4;
         [SerializeField] private GameManagerNetworkAdapter gameManagerPrefab;
+        private const float ItemSpawnerTimeout = 5f;
         private GameManagerNetworkAdapter roundAdapter;
         private readonly RoleRoster roles = new();
         private readonly Dictionary<Role, GameObject> prefabs = new();
@@ -137,8 +138,16 @@ namespace TheShedding.Network
 
         private System.Collections.IEnumerator CheckTheftTargets(GameManagerNetworkAdapter adapter)
         {
-            // 씬 아이템의 Start에서 스포너를 주입한 다음 서버에서 한 번만 점검한다.
-            yield return null;
+            float giveUpAt = Time.realtimeSinceStartup + ItemSpawnerTimeout;
+            while (NetworkItemSpawner.Instance == null || !NetworkItemSpawner.Instance.IsInitialized)
+            {
+                if (Time.realtimeSinceStartup >= giveUpAt)
+                {
+                    Debug.LogWarning("[TheftCheck] NetworkItemSpawner가 준비되지 않아 도난 대상 점검을 건너뜁니다.", this);
+                    yield break;
+                }
+                yield return null;
+            }
             if (adapter == null || !adapter.IsSpawned || !adapter.IsServer) yield break;
             var game = adapter.GetComponent<GameManager>();
             if (game.State != GameState.InProgress) yield break;

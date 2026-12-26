@@ -300,6 +300,7 @@ MonoBehaviour:
     m_Bits: 64
   attackDamage: 1
   trapPlacementOffset: 1.5
+  previewMaterialOverride: {fileID: 2100000, guid: 0919071e4832e455a8f6d57b0a8df1f8, type: 2}
   itemDatabase: {fileID: 11400000, guid: 725ac3f5459264a5884f06e6f2d48ca3, type: 2}
 --- !u!114 &8356077786074103104
 MonoBehaviour:

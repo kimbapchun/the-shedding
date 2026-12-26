@@ -25,6 +25,7 @@ namespace TheShedding.UI.HUD
         [SerializeField] private Image skillIcon;
         [Tooltip("위 레이어. Image Type=Filled, Fill Method=Horizontal, Fill Origin=Left 권장.")]
         [SerializeField] private Image cooldownOverlay;
+        [Tooltip("남은 쿨타임 숫자. 프리팹의 Remaining 자식을 연결한다. 글꼴·색·위치는 프리팹에서 조정한다.")]
         [SerializeField] private TMP_Text remainingText;
 
         [Header("Skill Icons by Role")]
@@ -45,24 +46,7 @@ namespace TheShedding.UI.HUD
         private string remainingTmpFormat = "{0:1}";
         private float remainingQuantumScale = 10f;
 
-        private void Awake()
-        {
-            BuildRemainingFormat();
-            if (remainingText != null || (cooldownOverlay == null && skillIcon == null)) return;
-            var anchor = cooldownOverlay != null ? cooldownOverlay : skillIcon;
-            var label = new GameObject("Remaining", typeof(RectTransform), typeof(TextMeshProUGUI));
-            label.transform.SetParent(anchor.transform, false);
-            remainingText = label.GetComponent<TextMeshProUGUI>();
-            remainingText.raycastTarget = false;
-            remainingText.alignment = TextAlignmentOptions.Center;
-            remainingText.enableAutoSizing = true;
-            remainingText.fontSizeMin = 8;
-            remainingText.fontSizeMax = 24;
-            var rect = remainingText.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-        }
+        private void Awake() => BuildRemainingFormat();
 
 #if UNITY_EDITOR
         private void OnValidate() => BuildRemainingFormat();

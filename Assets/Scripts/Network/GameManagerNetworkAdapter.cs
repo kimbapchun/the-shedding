@@ -100,6 +100,8 @@ namespace TheShedding.Network
         public override void OnNetworkSpawn()
         {
             game.IsMirror = !IsServer;
+            RosterVersion++;
+            players.OnListChanged += MarkRosterChanged;
             if (!IsServer)
             {
                 players.OnListChanged += ApplyPlayerChange;
@@ -127,6 +129,7 @@ namespace TheShedding.Network
         public override void OnNetworkDespawn()
         {
             StopAllCoroutines();
+            players.OnListChanged -= MarkRosterChanged;
             if (IsServer)
             {
                 NetworkManager.OnClientConnectedCallback -= HandleConnected;
@@ -183,10 +186,18 @@ namespace TheShedding.Network
 
         private void ClearDisconnect(string id) => PublishDisconnect(id, 0f);
 
-        public int ReconnectSeconds(string id)
+        // 명단은 서버 등록 순서라 모든 화면에서 같은 플레이어가 같은 번호를 갖는다.
+        public int PlayerCount => players.Count;
+        public string PlayerIdAt(int index) => players[index].Id.ToString();
+
+        /// <summary>명단이나 역할이 바뀔 때마다 증가한다. UI가 문자열을 다시 만들 시점을 판단하는 데 쓴다.</summary>
+        public int RosterVersion { get; private set; }
+
+        private void MarkRosterChanged(NetworkListEvent<Player> _) => RosterVersion++;
+
+        public int ReconnectSecondsAt(int index)
         {
-            int index = FindPlayer(new FixedString64Bytes(id));
-            if (index < 0 || players[index].ReconnectUntil <= 0d) return 0;
+            if (players[index].ReconnectUntil <= 0d) return 0;
             return Mathf.Max(0, Mathf.CeilToInt((float)(players[index].ReconnectUntil - NetworkManager.ServerTime.Time)));
         }
 

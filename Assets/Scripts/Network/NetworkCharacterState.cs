@@ -119,9 +119,11 @@ namespace TheShedding.Network
         public override void OnNetworkSpawn()
         {
             character.NetworkSimulation = true;
+            var dog = character as DogController;
+            if (dog != null) dog.HandlesNoiseItself = false;
             if (IsServer)
             {
-                if (character is DogController dog) dog.OnBarked += SendNoise;
+                if (dog != null) dog.OnBarked += SendNoise;
                 BindGameEvents();
                 Publish(true);
                 if (family != null) family.OnAttackStarted += HandleAttack;
@@ -135,9 +137,11 @@ namespace TheShedding.Network
 
         public override void OnNetworkDespawn()
         {
+            var dog = character as DogController;
+            if (dog != null) dog.HandlesNoiseItself = true;
             if (IsServer)
             {
-                if (character is DogController dog) dog.OnBarked -= SendNoise;
+                if (dog != null) dog.OnBarked -= SendNoise;
                 SaveForReconnect();
                 UnbindGameEvents();
             }

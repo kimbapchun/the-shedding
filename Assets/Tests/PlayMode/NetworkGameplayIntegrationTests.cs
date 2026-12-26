@@ -191,6 +191,8 @@ namespace TheShedding.Tests
             var previewField = typeof(MotherController).GetField("trapPreviewInstance", BindingFlags.Instance | BindingFlags.NonPublic);
             var preview = (GameObject)previewField.GetValue(ownerMother);
             Assert.IsNotNull(preview);
+            Assert.IsTrue(preview.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
+                .All(m => m != null && m.name == "TrapPreview"), "preview uses the dedicated material");
             Assert.IsFalse(preview.activeSelf, "preview hides during replicated cooldown");
             yield return Until(() => preview.activeSelf, "preview reappears after cooldown");
 

@@ -61,11 +61,22 @@ namespace TheShedding.Characters
         private float nextSample, visibleUntil;
         public event System.Action<Vector3[]> OnBarked;
 
-        // 원격 캐릭터의 컨트롤러는 비활성 상태이므로 서버 복제 위치에서 이동 소음을 샘플링한다.
+        private readonly List<RobberController> goneRobbers = new();
+
+        /// <summary>켜져 있으면 스스로 소음을 샘플링하고 표시한다. 끄면 SampleNoise 호출과 OnBarked 처리를 외부가 맡는다.</summary>
+        public bool HandlesNoiseItself { get; set; } = true;
+
         public void SampleNoise()
         {
-            if (Time.time < nextSample || !IsAlive()) return;
+            if (!IsAlive())
+            {
+                previousPositions.Clear();
+                heard.Clear();
+                return;
+            }
+            if (Time.time < nextSample) return;
             nextSample = Time.time + 0.2f;
+            ForgetDestroyedRobbers();
             foreach (var robber in FindObjectsByType<RobberController>(FindObjectsSortMode.None))
             {
                 var point = robber.transform.position;
@@ -76,9 +87,22 @@ namespace TheShedding.Characters
             }
         }
 
+        private void ForgetDestroyedRobbers()
+        {
+            goneRobbers.Clear();
+            foreach (var robber in previousPositions.Keys)
+                if (robber == null) goneRobbers.Add(robber);
+            foreach (var robber in goneRobbers)
+            {
+                previousPositions.Remove(robber);
+                heard.Remove(robber);
+            }
+            goneRobbers.Clear();
+        }
+
         private void LateUpdate()
         {
-            if (!NetworkSimulation) SampleNoise();
+            if (HandlesNoiseItself) SampleNoise();
         }
 
         protected override bool UseSkill()
@@ -92,8 +116,9 @@ namespace TheShedding.Characters
                 var point = previousPositions[target];
                 if ((point - transform.position).sqrMagnitude <= barkRadius * barkRadius) points.Add(point);
             }
-            if (NetworkSimulation) OnBarked?.Invoke(points.ToArray());
-            else ShowNoise(points.ToArray());
+            var heardPoints = points.ToArray();
+            OnBarked?.Invoke(heardPoints);
+            if (HandlesNoiseItself) ShowNoise(heardPoints);
             return true;
         }
 
