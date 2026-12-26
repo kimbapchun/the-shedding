@@ -128,8 +128,10 @@ namespace TheShedding.Characters
 
         // ── 물리 버퍼 (NonAlloc) ─────────────────────────────────────────
         private static readonly RaycastHit[] GroundHitBuffer = new RaycastHit[8];
-        private static readonly Collider[] InteractBuffer = new Collider[16];
-        private static readonly RaycastHit[] InteractRayBuffer = new RaycastHit[16];
+        // 반경 4m 안에 캐비닛 문 60+개 + 일반 Interactable이 들어올 수 있어 넉넉히 64. 넘치면 조준한 문이 누락될 수 있다.
+        private static readonly Collider[] InteractBuffer = new Collider[64];
+        // 조준 Raycast 경로상 겹칠 Collider 수를 커버하는 넉넉한 크기.
+        private static readonly RaycastHit[] InteractRayBuffer = new RaycastHit[32];
 
         // ── Unity 생명주기 ────────────────────────────────────────────────
 
@@ -332,6 +334,8 @@ namespace TheShedding.Characters
             // 선택한다. 열린 문(isTrigger)은 Interactable로 유효하지만 blocker(벽)로는 보지 않는다.
             int rayCount = Physics.RaycastNonAlloc(origin, forward, InteractRayBuffer,
                 interactRaycastDistance, interactBlockerMask, QueryTriggerInteraction.Collide);
+            if (rayCount == InteractRayBuffer.Length)
+                Debug.LogWarning($"[Interact] Raycast 버퍼({InteractRayBuffer.Length}) 가득 참 — 더 먼 Interactable이 누락됐을 수 있음. 버퍼 크기 증가 검토.");
             IInteractable bestHit = null;
             float bestHitDist = float.MaxValue;
             float wallDist = float.MaxValue;
@@ -357,6 +361,8 @@ namespace TheShedding.Characters
             // LineCast로 벽 가려짐도 체크.
             int count = Physics.OverlapSphereNonAlloc(
                 transform.position, interactRadius, InteractBuffer, interactableLayer);
+            if (count == InteractBuffer.Length)
+                Debug.LogWarning($"[Interact] OverlapSphere 버퍼({InteractBuffer.Length}) 가득 참 — 조준한 대상이 누락됐을 수 있음. 버퍼 크기 증가 검토.");
             IInteractable best = null;
             float bestAngle = interactFallbackAngle;
             Vector3 sightOrigin = GetSightOrigin();
