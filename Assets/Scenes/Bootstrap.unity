@@ -485,6 +485,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TheShedding.Network::TheShedding.Network.PlayerSpawner
   playersPerRobber: 4
+  gameManagerPrefab: {fileID: 11400003, guid: 5ab81ebebe714a10950300753ba9fcec, type: 3}
 --- !u!1 &1137855457
 GameObject:
   m_ObjectHideFlags: 0

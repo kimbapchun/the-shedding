@@ -18,6 +18,9 @@ namespace TheShedding.Characters
         public float SkillCooldownEndTime => skillCooldownEndTime;
         public float SkillCooldownDuration => skillCooldownDuration;
 
+        public void SynchronizeSkillCooldown(float remaining)
+            => skillCooldownEndTime = Time.time + Mathf.Max(0f, remaining);
+
         protected virtual void StartSkillCooldown()
         {
             skillCooldownEndTime = Time.time + skillCooldownDuration;
