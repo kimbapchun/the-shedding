@@ -406,10 +406,15 @@ namespace TheShedding.Characters
         /// <summary>
         /// from → target 사이에 blocker가 있는지 LineCast로 확인. hit된 collider가 target 또는 그 자식이면
         /// 가려짐으로 보지 않는다(target 콜라이더 자체에 맞은 경우). 열린 문의 isTrigger는 Ignore로 통과.
+        /// 캐비닛 문처럼 pivot(경첩)이 몸통 안쪽에 있는 경우를 피하려고 target의 Collider.bounds.center를 겨눈다.
+        /// Collider가 없으면 Transform.position으로 폴백.
         /// </summary>
         private bool IsOccluded(Vector3 from, Transform target)
         {
-            if (!Physics.Linecast(from, target.position, out var hit,
+            Vector3 to = target.TryGetComponent<Collider>(out var targetCol)
+                ? targetCol.bounds.center
+                : target.position;
+            if (!Physics.Linecast(from, to, out var hit,
                     interactBlockerMask, QueryTriggerInteraction.Ignore))
                 return false;
             return hit.collider.transform != target
