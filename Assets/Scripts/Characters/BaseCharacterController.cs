@@ -34,6 +34,8 @@ namespace TheShedding.Characters
         [Tooltip("조준 Raycast가 실패했을 때 반경 안 Interactable 중 조준 벡터와 이 각도(도) 이내인 것 중 가장 가까운 각도를 선택한다. 열린 문·회전한 콜라이더 커버용.")]
         [SerializeField, Range(0f, 90f)] protected float interactFallbackAngle = 30f;
         [SerializeField] protected LayerMask interactableLayer;
+        [Tooltip("조준 Raycast와 가려짐 체크 LineCast가 '가로막힘'으로 취급할 레이어. Interactable + 벽/가구(Default) 포함 권장. Player·Ignore Raycast는 제외.")]
+        [SerializeField] protected LayerMask interactBlockerMask = (1 << 0) | (1 << 7);
 
         // ── 런타임 상태 ──────────────────────────────────────────────────
 
@@ -319,29 +321,35 @@ namespace TheShedding.Characters
         {
             if (!CanAct() || cam == null) return null;
 
-            // 1차: 조준 Raycast로 정확 명중 대상 선택
-            if (Physics.Raycast(cam.transform.position, cam.transform.forward,
-                    out var hit, interactRaycastDistance, interactableLayer,
-                    QueryTriggerInteraction.Collide)
-                && hit.collider.TryGetComponent<IInteractable>(out var target)
-                && IsWithinInteractRange(target)
-                && target.CanInteract(this))
-                return target;
+            Vector3 origin = cam.transform.position;
+            Vector3 forward = cam.transform.forward;
+
+            // 1차: 조준 Raycast. interactBlockerMask로 Interactable+벽을 함께 검사해 Interactable이
+            // 벽 뒤에 있으면 벽이 먼저 맞도록 한다. hit이 Interactable이 아니면 조준이 벽에 막힌 것 → fallback.
+            if (Physics.Raycast(origin, forward, out var hit, interactRaycastDistance,
+                    interactBlockerMask, QueryTriggerInteraction.Collide))
+            {
+                if (hit.collider.TryGetComponent<IInteractable>(out var target)
+                    && IsWithinInteractRange(target)
+                    && target.CanInteract(this))
+                    return target;
+            }
 
             // 2차 fallback: 열린 문·회전한 콜라이더 때문에 Raycast가 비끗한 경우.
             // interactRadius 안 Interactable 중 pivot이 조준 벡터와 interactFallbackAngle 이내인 것 중
             // 각도가 가장 작은 것을 선택. pivot은 회전해도 안 움직이므로 열린 문도 원래 자리에서 선택 가능.
+            // LineCast로 벽 가려짐도 체크.
             int count = Physics.OverlapSphereNonAlloc(
                 transform.position, interactRadius, InteractBuffer, interactableLayer);
             IInteractable best = null;
             float bestAngle = interactFallbackAngle;
-            Vector3 origin = cam.transform.position;
-            Vector3 forward = cam.transform.forward;
+            Vector3 sightOrigin = GetSightOrigin();
             for (int i = 0; i < count; i++)
             {
                 var col = InteractBuffer[i];
                 if (!col.TryGetComponent<IInteractable>(out var candidate)) continue;
                 if (!candidate.CanInteract(this)) continue;
+                if (IsOccluded(sightOrigin, col.transform)) continue;
                 var pivot = col.transform.position;
                 var dir = (pivot - origin).normalized;
                 var angle = Vector3.Angle(forward, dir);
@@ -362,8 +370,28 @@ namespace TheShedding.Characters
         {
             if (!CanAct() || target == null) return;
             if (!IsWithinInteractRange(target)) return;
+            if (target is Component comp && IsOccluded(GetSightOrigin(), comp.transform)) return;
             if (!target.CanInteract(this)) return;
             target.Interact(this);
+        }
+
+        private Vector3 GetSightOrigin()
+        {
+            // 캐릭터 가슴 높이에서 쏘는 게 자연스럽다. bodyCollider.bounds.center는 world 좌표.
+            return bodyCollider != null ? bodyCollider.bounds.center : transform.position + Vector3.up;
+        }
+
+        /// <summary>
+        /// from → target 사이에 blocker가 있는지 LineCast로 확인. hit된 collider가 target 또는 그 자식이면
+        /// 가려짐으로 보지 않는다(target 콜라이더 자체에 맞은 경우). 열린 문의 isTrigger는 Ignore로 통과.
+        /// </summary>
+        private bool IsOccluded(Vector3 from, Transform target)
+        {
+            if (!Physics.Linecast(from, target.position, out var hit,
+                    interactBlockerMask, QueryTriggerInteraction.Ignore))
+                return false;
+            return hit.collider.transform != target
+                   && !hit.collider.transform.IsChildOf(target);
         }
 
         private bool IsWithinInteractRange(IInteractable target)
