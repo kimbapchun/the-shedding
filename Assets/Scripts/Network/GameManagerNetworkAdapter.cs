@@ -14,20 +14,13 @@ namespace TheShedding.Network
     {
         [SerializeField, Min(0f)] private float returnToLobbyDelaySeconds = 10f;
 
-        internal static GameManagerNetworkAdapter SpawnForSession(GameManagerNetworkAdapter prefab)
-        {
-            var instance = Instantiate(prefab);
-            instance.NetworkObject.Spawn(destroyWithScene: false);
-            return instance;
-        }
-
         private static readonly Role[] FamilyRoles = { Role.Mother, Role.Baby, Role.Father, Role.Dog };
 
-        internal bool BeginRound(string[] playerIds, IReadOnlyDictionary<Role, GameObject> prefabs)
+        internal bool BeginRound(string[] playerIds, ICollection<Role> availableRoles)
         {
             if (!IsServer || game.State != GameState.Waiting) return false;
             // 빈 자리에 강도를 먼저 배정한다. 선택 인원이 바뀐 경우에만 기존 역할을 조정한다.
-            if (prefabs.ContainsKey(Role.Robber))
+            if (availableRoles.Contains(Role.Robber))
             {
                 foreach (var id in playerIds.OrderBy(id => game.GetRole(id) != Role.Unassigned))
                 {
@@ -40,11 +33,11 @@ namespace TheShedding.Network
             {
                 var current = game.GetRole(id);
                 if (current == Role.Robber && game.CountByRole(Role.Robber) <= game.RequiredRobbers) continue;
-                if (current != Role.Robber && prefabs.ContainsKey(current)) continue;
+                if (current != Role.Robber && availableRoles.Contains(current)) continue;
                 foreach (var role in FamilyRoles)
-                    if (prefabs.ContainsKey(role) && game.TrySelectRole(id, role)) break;
+                    if (availableRoles.Contains(role) && game.TrySelectRole(id, role)) break;
             }
-            return playerIds.All(id => prefabs.ContainsKey(game.GetRole(id))) && game.BeginRound();
+            return playerIds.All(id => availableRoles.Contains(game.GetRole(id))) && game.BeginRound();
         }
 
         private struct Player : INetworkSerializable, IEquatable<Player>
@@ -83,6 +76,8 @@ namespace TheShedding.Network
         }
 
         private const float DeadlineTolerance = 0.25f;
+        private const float DeadlineSyncInterval = 0.5f;
+        private Coroutine deadlineSync;
 
         private readonly NetworkVariable<Round> round = new();
         private NetworkList<Player> players;
@@ -129,6 +124,7 @@ namespace TheShedding.Network
         public override void OnNetworkDespawn()
         {
             StopAllCoroutines();
+            deadlineSync = null;
             players.OnListChanged -= MarkRosterChanged;
             if (IsServer)
             {
@@ -342,13 +338,22 @@ namespace TheShedding.Network
         private float ToLocalEnd(double endsAt)
             => endsAt == 0d ? 0f : Time.time + (float)(endsAt - NetworkManager.ServerTime.Time);
 
-        // 접속 직후에는 서버 시간이 아직 맞지 않아, 동기화된 뒤 어긋난 종료 시각을 바로잡는다.
-        private void Update()
+        // 접속 직후에는 서버 시간이 아직 맞지 않고, 긴 프레임 끊김 뒤에도 로컬 시간이 밀린다.
+        // 라운드 중에만 일정 간격으로 종료 시각을 바로잡는다.
+        private IEnumerator SyncDeadline()
         {
-            if (!IsSpawned || IsServer || round.Value.EndsAt == 0d) return;
-            float localEnd = ToLocalEnd(round.Value.EndsAt);
-            if (Mathf.Abs(localEnd - game.RoundEndTime) > DeadlineTolerance) game.ApplyRoundEndTime(localEnd);
+            var interval = new WaitForSecondsRealtime(DeadlineSyncInterval);
+            while (NeedsDeadlineSync)
+            {
+                float localEnd = ToLocalEnd(round.Value.EndsAt);
+                if (Mathf.Abs(localEnd - game.RoundEndTime) > DeadlineTolerance) game.ApplyRoundEndTime(localEnd);
+                yield return interval;
+            }
+            deadlineSync = null;
         }
+
+        private bool NeedsDeadlineSync
+            => round.Value.State == GameState.InProgress && round.Value.EndsAt != 0d;
 
         private void ApplyRound(Round current, bool applyDeadline)
         {
@@ -358,6 +363,7 @@ namespace TheShedding.Network
             }
             game.ApplyStolenCount(current.StolenCount);
             game.ApplyState(current.State, current.EndReason);
+            if (deadlineSync == null && NeedsDeadlineSync) deadlineSync = StartCoroutine(SyncDeadline());
         }
     }
 }

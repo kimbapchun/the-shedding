@@ -13,28 +13,11 @@ namespace TheShedding.UI.HUD
     /// </summary>
     public class ProfilePortraitHUD : MonoBehaviour
     {
+        [Tooltip("역할 이름. 프리팹의 RoleLabel을 연결한다. 글꼴·위치는 프리팹에서 조정한다.")]
         [SerializeField] private TMP_Text roleLabel;
 
         private void RenderRole(Role role)
         {
-            if (roleLabel == null && role != Role.Unassigned)
-            {
-                var parent = transform;
-                foreach (var child in GetComponentsInChildren<RectTransform>(true))
-                    if (child.name == "Border") { parent = child; break; }
-                var label = new GameObject("RoleLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
-                label.transform.SetParent(parent, false);
-                roleLabel = label.GetComponent<TextMeshProUGUI>();
-                roleLabel.raycastTarget = false;
-                roleLabel.alignment = TextAlignmentOptions.Capline;
-                roleLabel.enableAutoSizing = true;
-                roleLabel.fontSizeMin = 10;
-                roleLabel.fontSizeMax = 23;
-                var rect = roleLabel.rectTransform;
-                rect.anchorMin = new Vector2(0.17f, 0.08f);
-                rect.anchorMax = new Vector2(0.84f, 0.22f);
-                rect.offsetMin = rect.offsetMax = Vector2.zero;
-            }
             if (roleLabel == null) return;
             roleLabel.text = role.ToString();
             roleLabel.gameObject.SetActive(role != Role.Unassigned);

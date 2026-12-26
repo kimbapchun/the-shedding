@@ -123,7 +123,7 @@ namespace TheShedding.Network
             if (roundAdapter != null)
             {
                 RefreshPrefabs();
-                if (!roundAdapter.BeginRound(clients.Select(ResolvePlayerId).ToArray(), prefabs))
+                if (!roundAdapter.BeginRound(clients.Select(ResolvePlayerId).ToArray(), prefabs.Keys))
                 {
                     Debug.LogError("[PlayerSpawner] 참가자에게 역할을 배정할 수 없어 라운드를 시작하지 못했습니다.");
                     return;
@@ -232,7 +232,8 @@ namespace TheShedding.Network
         private void SpawnRoundManager()
         {
             if (gameManagerPrefab == null) return;
-            roundAdapter = GameManagerNetworkAdapter.SpawnForSession(gameManagerPrefab);
+            roundAdapter = Instantiate(gameManagerPrefab);
+            roundAdapter.NetworkObject.Spawn(destroyWithScene: false);
         }
 
         private void RefreshPrefabs()

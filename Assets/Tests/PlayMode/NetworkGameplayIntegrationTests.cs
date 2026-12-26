@@ -253,6 +253,11 @@ namespace TheShedding.Tests
             var boundCharacter = typeof(ProfilePortraitHUD)
                 .GetField("boundCharacter", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.AreSame(father.GetComponent<FatherController>(), boundCharacter.GetValue(profile));
+            var roleLabel = (TMPro.TMP_Text)typeof(ProfilePortraitHUD)
+                .GetField("roleLabel", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(profile);
+            Assert.IsNotNull(roleLabel, "role label wired in prefab");
+            Assert.IsTrue(roleLabel.gameObject.activeSelf);
+            Assert.AreEqual(nameof(Role.Father), roleLabel.text);
 
             father.Despawn();
             yield return Until(() => !profile.gameObject.activeSelf, "profile hidden after despawn");
