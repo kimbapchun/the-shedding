@@ -31,8 +31,8 @@ namespace TheShedding.Characters
         [SerializeField] protected float interactRadius = 4f;
         [Tooltip("조준 Raycast 최대 거리. 카메라 원점이 플레이어 뒤쪽이라 interactRadius보다 넉넉해야 한다.")]
         [SerializeField] protected float interactRaycastDistance = 10f;
-        [Tooltip("조준 Raycast가 실패했을 때 반경 안 Interactable 중 조준 벡터와 이 각도(도) 이내인 것 중 가장 가까운 각도를 선택한다. 열린 문·회전한 콜라이더 커버용.")]
-        [SerializeField, Range(0f, 90f)] protected float interactFallbackAngle = 30f;
+        [Tooltip("조준 Raycast가 실패했을 때 반경 안 Interactable 중 조준 벡터와 이 각도(도) 이내인 것 중 가장 가까운 각도를 선택한다. 너무 크면 촘촘한 캐비닛 문에서 옆 문이 잘못 잡힌다.")]
+        [SerializeField, Range(0f, 90f)] protected float interactFallbackAngle = 15f;
         [SerializeField] protected LayerMask interactableLayer;
         [Tooltip("조준 Raycast와 가려짐 체크 LineCast가 '가로막힘'으로 취급할 레이어. Interactable + 벽/가구(Default) 포함 권장. Player·Ignore Raycast는 제외.")]
         [SerializeField] protected LayerMask interactBlockerMask = (1 << 0) | (1 << 7);
