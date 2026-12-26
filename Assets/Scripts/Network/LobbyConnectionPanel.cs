@@ -1,6 +1,10 @@
+using System.Collections.Generic;
+using TheShedding.GameManagement;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+
+#warning LobbyConnectionPanel의 역할 선택(OnGUI)은 임시 UI입니다. 정식 로비 UI(uGUI)로 교체하세요.
 
 namespace TheShedding.Network
 {
@@ -88,6 +92,74 @@ namespace TheShedding.Network
         private void HandleClientClicked()
         {
             m_Connection.StartClient(joinCodeInput.text);
+        }
+
+        private static readonly Role[] Choices = { Role.Robber, Role.Mother, Role.Father, Role.Baby, Role.Dog };
+
+        // 문자열은 명단이 바뀔 때만 다시 만든다. OnGUI는 매 프레임 여러 번 불린다.
+        private readonly List<string> m_PlayerLines = new();
+        private readonly string[] m_ChoiceLabels = new string[Choices.Length];
+        private readonly bool[] m_ChoiceEnabled = new bool[Choices.Length];
+        private string m_RosterTitle, m_ReadyText;
+        private GameManagerNetworkAdapter m_Adapter;
+        private int m_RosterVersion;
+        private bool m_ShowRoles;
+
+        private void Update()
+        {
+            m_ShowRoles = false;
+            var game = GameManager.Instance;
+            if (m_Connection == null || m_Connection.State != ConnectionState.Connected || game == null
+                || game.State != GameState.Waiting || !game.TryGetComponent<GameManagerNetworkAdapter>(out var adapter)
+                || !adapter.IsSpawned) return;
+            m_ShowRoles = true;
+            if (adapter == m_Adapter && adapter.RosterVersion == m_RosterVersion) return;
+            m_Adapter = adapter;
+            m_RosterVersion = adapter.RosterVersion;
+            RebuildRoleTexts(game, adapter);
+        }
+
+        private void RebuildRoleTexts(GameManager game, GameManagerNetworkAdapter adapter)
+        {
+            int slots = Mathf.Max(0, game.RequiredRobbers - game.CountByRole(Role.Robber));
+            m_RosterTitle = $"PLAYERS  {adapter.PlayerCount}  |  Robber slots: {slots}";
+            m_PlayerLines.Clear();
+            for (int i = 0; i < adapter.PlayerCount; i++)
+            {
+                string id = adapter.PlayerIdAt(i);
+                Role role = game.GetRole(id);
+                string who = id == m_Connection.LocalPlayerId ? "You" : $"Player {i + 1}";
+                m_PlayerLines.Add($"{who}  /  {(role == Role.Unassigned ? "Auto" : role.ToString())}");
+            }
+            Role myRole = game.GetRole(m_Connection.LocalPlayerId);
+            for (int i = 0; i < Choices.Length; i++)
+            {
+                Role role = Choices[i];
+                bool mine = myRole == role;
+                bool full = role == Role.Robber ? slots == 0 : game.CountByRole(role) > 0;
+                m_ChoiceEnabled[i] = !mine && !full;
+                m_ChoiceLabels[i] = role + (mine ? "  /  You" : full ? "  /  Full" : "");
+            }
+            m_ReadyText = game.AreAllPlayersReady() ? "All roles ready" : "Host starts with auto-assignment";
+        }
+
+        private void OnGUI()
+        {
+            if (!m_ShowRoles || m_Adapter == null) return;
+            GUILayout.BeginArea(new Rect(12, 12, 234, Mathf.Min(410, Screen.height - 24)), GUI.skin.box);
+            GUILayout.Label(m_RosterTitle);
+            foreach (string line in m_PlayerLines) GUILayout.Label(line);
+            GUILayout.Space(6);
+            GUILayout.Label("Choose a role");
+            bool enabledBefore = GUI.enabled;
+            for (int i = 0; i < Choices.Length; i++)
+            {
+                GUI.enabled = enabledBefore && m_ChoiceEnabled[i];
+                if (GUILayout.Button(m_ChoiceLabels[i])) m_Adapter.RequestRole(Choices[i]);
+            }
+            GUI.enabled = enabledBefore;
+            GUILayout.Label(Time.unscaledTime < m_Adapter.RoleRejectedUntil ? "Role unavailable. Choose again." : m_ReadyText);
+            GUILayout.EndArea();
         }
 
         private void HandleStartGameClicked()

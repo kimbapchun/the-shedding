@@ -12,6 +12,7 @@ namespace TheShedding.Network
     /// NetworkManager의 자식으로 두어 씬 전환에도 살아남게 한다.
     /// 게임 씬 파일을 건드리지 않아 맵 작업과 병합 충돌이 나지 않는 이점도 있다.
     /// </summary>
+    [RequireComponent(typeof(RoundLeaveHandler))]
     public class InGameConnectionPanel : MonoBehaviour
     {
         [Tooltip("게임 중에만 보여줄 패널. 이 컴포넌트가 붙은 오브젝트가 아니라 자식이어야 한다.")]
@@ -23,6 +24,7 @@ namespace TheShedding.Network
         [SerializeField] private TMP_Text statusText;
 
         private ConnectionManager m_Connection;
+        private RoundLeaveHandler m_LeaveHandler;
 
         private void Start()
         {
@@ -36,7 +38,8 @@ namespace TheShedding.Network
                 return;
             }
 
-            leaveButton.onClick.AddListener(m_Connection.Disconnect);
+            m_LeaveHandler = GetComponent<RoundLeaveHandler>();
+            leaveButton.onClick.AddListener(m_LeaveHandler.Leave);
             m_Connection.OnStateChanged += HandleStateChanged;
 
             // 연결 상태는 그대로인 채 씬만 바뀌는 경우(로비 → 게임)가 있다.
@@ -54,7 +57,7 @@ namespace TheShedding.Network
                 return;
             }
 
-            leaveButton.onClick.RemoveListener(m_Connection.Disconnect);
+            leaveButton.onClick.RemoveListener(m_LeaveHandler.Leave);
             m_Connection.OnStateChanged -= HandleStateChanged;
         }
 

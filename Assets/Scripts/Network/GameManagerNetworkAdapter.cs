@@ -14,20 +14,13 @@ namespace TheShedding.Network
     {
         [SerializeField, Min(0f)] private float returnToLobbyDelaySeconds = 10f;
 
-        internal static GameManagerNetworkAdapter SpawnForSession(GameManagerNetworkAdapter prefab)
-        {
-            var instance = Instantiate(prefab);
-            instance.NetworkObject.Spawn(destroyWithScene: false);
-            return instance;
-        }
-
         private static readonly Role[] FamilyRoles = { Role.Mother, Role.Baby, Role.Father, Role.Dog };
 
-        internal bool BeginRound(string[] playerIds, IReadOnlyDictionary<Role, GameObject> prefabs)
+        internal bool BeginRound(string[] playerIds, ICollection<Role> availableRoles)
         {
             if (!IsServer || game.State != GameState.Waiting) return false;
             // 빈 자리에 강도를 먼저 배정한다. 선택 인원이 바뀐 경우에만 기존 역할을 조정한다.
-            if (prefabs.ContainsKey(Role.Robber))
+            if (availableRoles.Contains(Role.Robber))
             {
                 foreach (var id in playerIds.OrderBy(id => game.GetRole(id) != Role.Unassigned))
                 {
@@ -40,45 +33,51 @@ namespace TheShedding.Network
             {
                 var current = game.GetRole(id);
                 if (current == Role.Robber && game.CountByRole(Role.Robber) <= game.RequiredRobbers) continue;
-                if (current != Role.Robber && prefabs.ContainsKey(current)) continue;
+                if (current != Role.Robber && availableRoles.Contains(current)) continue;
                 foreach (var role in FamilyRoles)
-                    if (prefabs.ContainsKey(role) && game.TrySelectRole(id, role)) break;
+                    if (availableRoles.Contains(role) && game.TrySelectRole(id, role)) break;
             }
-            return playerIds.All(id => prefabs.ContainsKey(game.GetRole(id))) && game.BeginRound();
+            return playerIds.All(id => availableRoles.Contains(game.GetRole(id))) && game.BeginRound();
         }
 
         private struct Player : INetworkSerializable, IEquatable<Player>
         {
             public FixedString64Bytes Id;
             public Role Role;
+            public double ReconnectUntil;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Id);
                 serializer.SerializeValue(ref Role);
+                serializer.SerializeValue(ref ReconnectUntil);
             }
 
-            public bool Equals(Player other) => Id.Equals(other.Id) && Role == other.Role;
+            public bool Equals(Player other) => Id.Equals(other.Id) && Role == other.Role && ReconnectUntil == other.ReconnectUntil;
         }
 
         private struct Round : INetworkSerializable, IEquatable<Round>
         {
             public GameState State;
+            public RoundEndReason EndReason;
             public double EndsAt;
             public int StolenCount;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref State);
+                serializer.SerializeValue(ref EndReason);
                 serializer.SerializeValue(ref EndsAt);
                 serializer.SerializeValue(ref StolenCount);
             }
 
-            public bool Equals(Round other) => State == other.State
+            public bool Equals(Round other) => State == other.State && EndReason == other.EndReason
                 && EndsAt == other.EndsAt && StolenCount == other.StolenCount;
         }
 
         private const float DeadlineTolerance = 0.25f;
+        private const float DeadlineSyncInterval = 0.5f;
+        private Coroutine deadlineSync;
 
         private readonly NetworkVariable<Round> round = new();
         private NetworkList<Player> players;
@@ -96,6 +95,8 @@ namespace TheShedding.Network
         public override void OnNetworkSpawn()
         {
             game.IsMirror = !IsServer;
+            RosterVersion++;
+            players.OnListChanged += MarkRosterChanged;
             if (!IsServer)
             {
                 players.OnListChanged += ApplyPlayerChange;
@@ -109,6 +110,9 @@ namespace TheShedding.Network
             NetworkManager.OnClientConnectedCallback += HandleConnected;
             NetworkManager.OnClientDisconnectCallback += HandleDisconnected;
             game.OnRoleAssigned += PublishRole;
+            game.OnPlayerDisconnected += PublishDisconnect;
+            game.OnPlayerReconnected += ClearDisconnect;
+            game.OnPlayerDisconnectExpired += ClearDisconnect;
             game.OnRoleUnassigned += PublishRoleRemoved;
             game.OnStateChanged += PublishState;
             game.OnRoundEndTimeChanged += PublishDeadline;
@@ -120,11 +124,16 @@ namespace TheShedding.Network
         public override void OnNetworkDespawn()
         {
             StopAllCoroutines();
+            deadlineSync = null;
+            players.OnListChanged -= MarkRosterChanged;
             if (IsServer)
             {
                 NetworkManager.OnClientConnectedCallback -= HandleConnected;
                 NetworkManager.OnClientDisconnectCallback -= HandleDisconnected;
                 game.OnRoleAssigned -= PublishRole;
+                game.OnPlayerDisconnected -= PublishDisconnect;
+                game.OnPlayerReconnected -= ClearDisconnect;
+                game.OnPlayerDisconnectExpired -= ClearDisconnect;
                 game.OnRoleUnassigned -= PublishRoleRemoved;
                 game.OnStateChanged -= PublishState;
                 game.OnRoundEndTimeChanged -= PublishDeadline;
@@ -148,7 +157,53 @@ namespace TheShedding.Network
         {
             if (!Enum.IsDefined(typeof(Role), role)) return;
             if (connectedPlayers.TryGetValue(rpcParams.Receive.SenderClientId, out var playerId))
-                game.TrySelectRole(playerId, role);
+            {
+                bool accepted = game.TrySelectRole(playerId, role);
+                RoleResultRpc(accepted, RpcTarget.Single(rpcParams.Receive.SenderClientId, RpcTargetUse.Temp));
+            }
+        }
+
+        public float RoleRejectedUntil { get; private set; }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        private void RoleResultRpc(bool accepted, RpcParams target = default)
+        {
+            RoleRejectedUntil = accepted ? 0f : Time.unscaledTime + 3f;
+        }
+
+        private void PublishDisconnect(string id, float deadline)
+        {
+            int index = FindPlayer(new FixedString64Bytes(id));
+            if (index < 0) return;
+            var entry = players[index];
+            entry.ReconnectUntil = deadline <= 0f ? 0d : NetworkManager.ServerTime.Time + deadline - Time.time;
+            players[index] = entry;
+        }
+
+        private void ClearDisconnect(string id) => PublishDisconnect(id, 0f);
+
+        // 명단은 서버 등록 순서라 모든 화면에서 같은 플레이어가 같은 번호를 갖는다.
+        public int PlayerCount => players.Count;
+        public string PlayerIdAt(int index) => players[index].Id.ToString();
+
+        /// <summary>명단이나 역할이 바뀔 때마다 증가한다. UI가 문자열을 다시 만들 시점을 판단하는 데 쓴다.</summary>
+        public int RosterVersion { get; private set; }
+
+        private void MarkRosterChanged(NetworkListEvent<Player> _) => RosterVersion++;
+
+        public int ReconnectSecondsAt(int index)
+        {
+            if (players[index].ReconnectUntil <= 0d) return 0;
+            return Mathf.Max(0, Mathf.CeilToInt((float)(players[index].ReconnectUntil - NetworkManager.ServerTime.Time)));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void LeaveRoundRpc(RpcParams context = default)
+        {
+            ulong sender = context.Receive.SenderClientId;
+            if (sender == NetworkManager.ServerClientId || !connectedPlayers.TryGetValue(sender, out var id)) return;
+            if (game.State == GameState.InProgress) game.ReportPlayerDied(id);
+            NetworkManager.DisconnectClient(sender);
         }
 
         private void HandleConnected(ulong clientId)
@@ -171,7 +226,10 @@ namespace TheShedding.Network
         {
             if (!IsServer) return;
             StopAllCoroutines();
+            NetworkCharacterState.ClearSaved(game);
             game.ResetForNewRound();
+            for (int i = 0; i < players.Count; i++)
+                if (players[i].ReconnectUntil != 0) ClearDisconnect(players[i].Id.ToString());
             for (int i = players.Count - 1; i >= 0; i--)
             {
                 var playerId = players[i].Id.ToString();
@@ -244,6 +302,7 @@ namespace TheShedding.Network
         {
             var snapshot = round.Value;
             snapshot.State = value;
+            snapshot.EndReason = game.EndReason;
             round.Value = snapshot;
             if (value == GameState.FamilyWin || value == GameState.RobberWin)
                 StartCoroutine(ReturnAfterResult());
@@ -279,13 +338,22 @@ namespace TheShedding.Network
         private float ToLocalEnd(double endsAt)
             => endsAt == 0d ? 0f : Time.time + (float)(endsAt - NetworkManager.ServerTime.Time);
 
-        // 접속 직후에는 서버 시간이 아직 맞지 않아, 동기화된 뒤 어긋난 종료 시각을 바로잡는다.
-        private void Update()
+        // 접속 직후에는 서버 시간이 아직 맞지 않고, 긴 프레임 끊김 뒤에도 로컬 시간이 밀린다.
+        // 라운드 중에만 일정 간격으로 종료 시각을 바로잡는다.
+        private IEnumerator SyncDeadline()
         {
-            if (!IsSpawned || IsServer || round.Value.EndsAt == 0d) return;
-            float localEnd = ToLocalEnd(round.Value.EndsAt);
-            if (Mathf.Abs(localEnd - game.RoundEndTime) > DeadlineTolerance) game.ApplyRoundEndTime(localEnd);
+            var interval = new WaitForSecondsRealtime(DeadlineSyncInterval);
+            while (NeedsDeadlineSync)
+            {
+                float localEnd = ToLocalEnd(round.Value.EndsAt);
+                if (Mathf.Abs(localEnd - game.RoundEndTime) > DeadlineTolerance) game.ApplyRoundEndTime(localEnd);
+                yield return interval;
+            }
+            deadlineSync = null;
         }
+
+        private bool NeedsDeadlineSync
+            => round.Value.State == GameState.InProgress && round.Value.EndsAt != 0d;
 
         private void ApplyRound(Round current, bool applyDeadline)
         {
@@ -294,7 +362,8 @@ namespace TheShedding.Network
                 game.ApplyRoundEndTime(ToLocalEnd(current.EndsAt));
             }
             game.ApplyStolenCount(current.StolenCount);
-            game.ApplyState(current.State);
+            game.ApplyState(current.State, current.EndReason);
+            if (deadlineSync == null && NeedsDeadlineSync) deadlineSync = StartCoroutine(SyncDeadline());
         }
     }
 }

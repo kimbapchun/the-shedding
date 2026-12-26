@@ -19,6 +19,8 @@ namespace TheShedding.Characters
 
         [Header("Trap")]
         [SerializeField] private float trapPlacementOffset = 1.5f;
+        [Tooltip("함정 미리보기 전용 반투명 머티리얼. 비우면 프리팹의 원래 머티리얼을 쓴다.")]
+        [SerializeField] private Material previewMaterialOverride;
 
         [Header("Inventory")]
         [SerializeField] private ItemDatabase itemDatabase;
@@ -107,9 +109,16 @@ namespace TheShedding.Characters
         {
             trapPreviewInstance = Instantiate(prefab);
             trapPreviewInstance.SetActive(false);
-            foreach (var col in trapPreviewInstance.GetComponentsInChildren<Collider>())
+            foreach (var col in trapPreviewInstance.GetComponentsInChildren<Collider>(true))
                 col.enabled = false;
-            // TODO: 반투명 머티리얼 적용
+            foreach (var mesh in trapPreviewInstance.GetComponentsInChildren<Renderer>(true))
+            {
+                mesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (previewMaterialOverride == null) continue;
+                var materials = mesh.sharedMaterials;
+                Array.Fill(materials, previewMaterialOverride);
+                mesh.sharedMaterials = materials;
+            }
         }
 
         private void DestroyPreview()

@@ -23,6 +23,7 @@ namespace TheShedding.Network
     {
         [SerializeField, Min(1)] private int playersPerRobber = 4;
         [SerializeField] private GameManagerNetworkAdapter gameManagerPrefab;
+        private const float ItemSpawnerTimeout = 5f;
         private GameManagerNetworkAdapter roundAdapter;
         private readonly RoleRoster roles = new();
         private readonly Dictionary<Role, GameObject> prefabs = new();
@@ -105,7 +106,10 @@ namespace TheShedding.Network
                 // 로비로 돌아온 경우. 캐릭터는 씬과 함께 파괴되었으므로 명단만 비운다.
                 // 비우지 않으면 다음 판에서 "이미 스폰됨"으로 걸러져 아무도 나타나지 않는다.
                 ClearRoster();
-                if (roundAdapter != null) roundAdapter.ResetInLobby();
+                if (roundAdapter != null)
+                {
+                    roundAdapter.ResetInLobby();
+                }
                 return;
             }
 
@@ -119,7 +123,7 @@ namespace TheShedding.Network
             if (roundAdapter != null)
             {
                 RefreshPrefabs();
-                if (!roundAdapter.BeginRound(clients.Select(ResolvePlayerId).ToArray(), prefabs))
+                if (!roundAdapter.BeginRound(clients.Select(ResolvePlayerId).ToArray(), prefabs.Keys))
                 {
                     Debug.LogError("[PlayerSpawner] 참가자에게 역할을 배정할 수 없어 라운드를 시작하지 못했습니다.");
                     return;
@@ -129,6 +133,36 @@ namespace TheShedding.Network
             // 자동 배정이 이미 선택된 역할을 가져가지 않도록 선택한 사람부터 스폰한다.
             foreach (var clientId in clients.OrderBy(id => GetSelectedRole(ResolvePlayerId(id)) == Role.Unassigned))
                 SpawnFor(clientId);
+            if (roundAdapter != null) StartCoroutine(CheckTheftTargets(roundAdapter));
+        }
+
+        private System.Collections.IEnumerator CheckTheftTargets(GameManagerNetworkAdapter adapter)
+        {
+            float giveUpAt = Time.realtimeSinceStartup + ItemSpawnerTimeout;
+            while (NetworkItemSpawner.Instance == null || !NetworkItemSpawner.Instance.IsInitialized)
+            {
+                if (Time.realtimeSinceStartup >= giveUpAt)
+                {
+                    Debug.LogWarning("[TheftCheck] NetworkItemSpawner가 준비되지 않아 도난 대상 점검을 건너뜁니다.", this);
+                    yield break;
+                }
+                yield return null;
+            }
+            if (adapter == null || !adapter.IsSpawned || !adapter.IsServer) yield break;
+            var game = adapter.GetComponent<GameManager>();
+            if (game.State != GameState.InProgress) yield break;
+            var robbers = FindObjectsByType<RobberController>(FindObjectsSortMode.None);
+            int available = 0;
+            foreach (var pickup in FindObjectsByType<TheShedding.Interactables.ItemPickup>(FindObjectsSortMode.None))
+            {
+                if (!pickup.isActiveAndEnabled || pickup.Spawner == null || !game.CountsAsStolen(pickup.ItemId)
+                    || !pickup.TryGetComponent<NetworkObject>(out var obj) || !obj.IsSpawned
+                    || !pickup.GetComponentsInChildren<Collider>().Any(c => c.enabled)) continue;
+                if (robbers.Any(r => r.IsAlive() && pickup.CanInteract(r))) available++;
+            }
+            string report = $"[TheftCheck] 활성 도난 대상 {available}, 보유 {game.StolenCount}, 목표 {game.StolenCountGoal}";
+            if (available + game.StolenCount < game.StolenCountGoal) Debug.LogWarning(report, this);
+            else Debug.Log(report, this);
         }
 
         /// <summary>
@@ -198,7 +232,8 @@ namespace TheShedding.Network
         private void SpawnRoundManager()
         {
             if (gameManagerPrefab == null) return;
-            roundAdapter = GameManagerNetworkAdapter.SpawnForSession(gameManagerPrefab);
+            roundAdapter = Instantiate(gameManagerPrefab);
+            roundAdapter.NetworkObject.Spawn(destroyWithScene: false);
         }
 
         private void RefreshPrefabs()
@@ -257,6 +292,8 @@ namespace TheShedding.Network
             // destroyWithScene을 켜야 로비로 돌아갈 때 캐릭터가 따라오지 않는다.
             // SpawnAsPlayerObject는 소유권 이전에 더해 IsPlayerObject를 세워주므로,
             // 클라이언트가 NetworkManager.LocalClient.PlayerObject로 자기 캐릭터를 찾을 수 있다.
+            if (roundAdapter != null && instance.TryGetComponent<NetworkCharacterState>(out var state))
+                state.RestoreBeforeSpawn(GameManager.Instance, playerId, m_NetworkManager.ServerTime.Time);
             networkObject.SpawnAsPlayerObject(clientId, destroyWithScene: true);
 
             m_SpawnIndexByClientId[clientId] = spawnIndex;
