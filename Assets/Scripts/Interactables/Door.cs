@@ -43,7 +43,10 @@ namespace TheShedding.Interactables
         {
             animator = externalAnimator != null ? externalAnimator : GetComponent<Animator>();
             if (animator == null)
-                Debug.LogError($"[Door] '{name}'에 Animator가 없고 externalAnimator도 비어 있습니다.", this);
+            {
+                Debug.LogError($"[Door] '{name}'에 Animator가 없고 externalAnimator도 비어 있습니다. Update에서 NRE가 터지므로 컴포넌트를 비활성화합니다.", this);
+                enabled = false;
+            }
             col = GetComponent<Collider>();
             openProgressHash = Animator.StringToHash(openProgressParameter);
 
