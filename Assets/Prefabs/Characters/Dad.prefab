@@ -265,7 +265,7 @@ MonoBehaviour:
   BodyScale: 3
   trapSlowMultiplier: 0.5
   maxLifeSegments: 3
-  interactRadius: 1.2
+  interactRadius: 4
   interactableLayer:
     serializedVersion: 2
     m_Bits: 128

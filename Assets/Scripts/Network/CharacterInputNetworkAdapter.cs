@@ -33,7 +33,14 @@ namespace TheShedding.Network
                 inputReader.Commands = null;
         }
 
-        public void Interact() => InteractRpc();
+        public void Interact(IInteractable target)
+        {
+            // 클라에서 조준으로 고른 Interactable을 NetworkObjectId로 압축해 서버로 보낸다.
+            // 서버는 ID로 다시 찾아 Controller.TryInteractWith에 넘겨 거리만 재검증한다.
+            if (target is not Component comp) return;
+            if (!comp.TryGetComponent<NetworkObject>(out var no) || !no.IsSpawned) return;
+            InteractRpc(no.NetworkObjectId);
+        }
 
         public virtual void Skill() => SkillRpc();
         public void Attack() => AttackRpc();
@@ -72,8 +79,16 @@ namespace TheShedding.Network
                 transform.position + transform.forward * 1.5f);
         }
 
-        // 위치는 소유자 권위라 서버가 보는 위치로 다시 판정한다.
+        // 위치는 소유자 권위라 서버가 보는 위치로 다시 판정한다. 대상 선택은 클라가 했고
+        // 서버는 받은 NetworkObjectId로 Interactable을 찾아 거리만 재검증한다.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        private void InteractRpc() => Controller.TryInteract();
+        private void InteractRpc(ulong targetNetworkObjectId)
+        {
+            var spawned = NetworkManager.SpawnManager?.SpawnedObjects;
+            if (spawned == null) return;
+            if (!spawned.TryGetValue(targetNetworkObjectId, out var no) || no == null) return;
+            if (!no.TryGetComponent<IInteractable>(out var target)) return;
+            Controller.TryInteractWith(target);
+        }
     }
 }
