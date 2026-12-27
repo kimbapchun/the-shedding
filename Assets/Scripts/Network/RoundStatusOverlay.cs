@@ -56,9 +56,14 @@ namespace TheShedding.Network
                 seconds.Add(0);
                 lines.Add(null);
             }
-            for (int i = 0; i < seconds.Count; i++)
+            while (seconds.Count > count)
             {
-                int left = i < count ? adapter.ReconnectSecondsAt(i) : 0;
+                seconds.RemoveAt(seconds.Count - 1);
+                lines.RemoveAt(lines.Count - 1);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                int left = adapter.ReconnectSecondsAt(i);
                 if (left == seconds[i]) continue;
                 seconds[i] = left;
                 lines[i] = left > 0 ? $"Player {i + 1} disconnected  /  {left}s remaining" : null;

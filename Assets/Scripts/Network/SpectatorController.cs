@@ -51,7 +51,11 @@ namespace TheShedding.Network
             var players = network.SpawnManager.PlayerObjects;
             int start = -1;
             for (int i = 0; i < players.Count; i++)
-                if (watching != null && players[i] != null && players[i].gameObject == watching.gameObject) start = i;
+            {
+                if (watching == null || players[i] == null || players[i].gameObject != watching.gameObject) continue;
+                start = i;
+                break;
+            }
 
             for (int i = 1; i <= players.Count; i++)
             {

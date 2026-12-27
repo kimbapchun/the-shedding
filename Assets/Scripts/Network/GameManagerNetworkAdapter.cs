@@ -343,17 +343,17 @@ namespace TheShedding.Network
         private IEnumerator SyncDeadline()
         {
             var interval = new WaitForSecondsRealtime(DeadlineSyncInterval);
-            while (NeedsDeadlineSync)
+            for (var current = round.Value; NeedsDeadlineSync(current); current = round.Value)
             {
-                float localEnd = ToLocalEnd(round.Value.EndsAt);
+                float localEnd = ToLocalEnd(current.EndsAt);
                 if (Mathf.Abs(localEnd - game.RoundEndTime) > DeadlineTolerance) game.ApplyRoundEndTime(localEnd);
                 yield return interval;
             }
             deadlineSync = null;
         }
 
-        private bool NeedsDeadlineSync
-            => round.Value.State == GameState.InProgress && round.Value.EndsAt != 0d;
+        private static bool NeedsDeadlineSync(in Round value)
+            => value.State == GameState.InProgress && value.EndsAt != 0d;
 
         private void ApplyRound(Round current, bool applyDeadline)
         {
@@ -363,7 +363,7 @@ namespace TheShedding.Network
             }
             game.ApplyStolenCount(current.StolenCount);
             game.ApplyState(current.State, current.EndReason);
-            if (deadlineSync == null && NeedsDeadlineSync) deadlineSync = StartCoroutine(SyncDeadline());
+            if (deadlineSync == null && NeedsDeadlineSync(current)) deadlineSync = StartCoroutine(SyncDeadline());
         }
     }
 }

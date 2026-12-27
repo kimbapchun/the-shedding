@@ -21,6 +21,7 @@ namespace TheShedding.Characters
         [SerializeField] private float trapPlacementOffset = 1.5f;
         [Tooltip("함정 미리보기 전용 반투명 머티리얼. 비우면 프리팹의 원래 머티리얼을 쓴다.")]
         [SerializeField] private Material previewMaterialOverride;
+        private bool warnedMissingPreviewMaterial;
 
         [Header("Inventory")]
         [SerializeField] private ItemDatabase itemDatabase;
@@ -111,6 +112,11 @@ namespace TheShedding.Characters
             trapPreviewInstance.SetActive(false);
             foreach (var col in trapPreviewInstance.GetComponentsInChildren<Collider>(true))
                 col.enabled = false;
+            if (previewMaterialOverride == null && !warnedMissingPreviewMaterial)
+            {
+                warnedMissingPreviewMaterial = true;
+                Debug.LogWarning("[MotherController] previewMaterialOverride가 비어 있어 함정 미리보기가 원래 머티리얼로 보입니다.", this);
+            }
             foreach (var mesh in trapPreviewInstance.GetComponentsInChildren<Renderer>(true))
             {
                 mesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
