@@ -10,11 +10,19 @@ namespace TheShedding.Interactables
     /// </summary>
     public class LocalItemSpawner : MonoBehaviour, IItemSpawner
     {
+        [SerializeField] private ItemPickup[] itemPrefabs = System.Array.Empty<ItemPickup>();
+        private readonly System.Collections.Generic.Dictionary<int, ItemPickup> templates = new();
+
         private void Start()
         {
+            foreach (var prefab in itemPrefabs)
+                if (prefab != null && prefab.ItemId > 0) templates.TryAdd(prefab.ItemId, prefab);
             foreach (var root in gameObject.scene.GetRootGameObjects())
                 foreach (var pickup in root.GetComponentsInChildren<ItemPickup>(true))
+                {
                     pickup.Spawner = this;
+                    if (pickup.ItemId > 0) templates.TryAdd(pickup.ItemId, pickup);
+                }
         }
 
         public void NotifyPickedUp(ItemPickup pickup, BaseCharacterController collector)
@@ -25,8 +33,16 @@ namespace TheShedding.Interactables
 
         public void Spawn(int itemId, Vector3 position)
         {
-            // TODO: 아이템 버리기 기능 구현 시 프리팹 인스턴스화 로직 추가
-            Debug.LogWarning($"[LocalItemSpawner] Spawn({itemId}, {position}) 미구현", this);
+            if (!templates.TryGetValue(itemId, out var template) || template == null)
+            {
+                Debug.LogWarning($"[LocalItemSpawner] 아이템 {itemId} 프리팹 또는 씬 원본이 없습니다.", this);
+                return;
+            }
+            var pickup = Instantiate(template, position, Quaternion.identity);
+            if (pickup.gameObject.scene != gameObject.scene)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(pickup.gameObject, gameObject.scene);
+            pickup.Spawner = this;
+            pickup.gameObject.SetActive(true);
         }
     }
 }

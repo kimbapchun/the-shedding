@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "TheShedding.Gameplay",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "TheShedding.Network",

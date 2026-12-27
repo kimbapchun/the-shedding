@@ -18,6 +18,9 @@ namespace TheShedding.Network
 
         private readonly Dictionary<int, NetworkObject> prefabById = new();
 
+        /// <summary>씬에 배치된 아이템에 스포너 주입을 마쳤는지.</summary>
+        public bool IsInitialized { get; private set; }
+
         /// <summary>현재 씬의 인스턴스.</summary>
         public static NetworkItemSpawner Instance { get; private set; }
 
@@ -44,6 +47,7 @@ namespace TheShedding.Network
             foreach (var root in gameObject.scene.GetRootGameObjects())
                 foreach (var pickup in root.GetComponentsInChildren<ItemPickup>(true))
                     pickup.Spawner = this;
+            IsInitialized = true;
         }
 
         public void NotifyPickedUp(ItemPickup pickup, BaseCharacterController collector)

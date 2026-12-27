@@ -60,6 +60,16 @@ namespace TheShedding.UI.HUD
             resultLabel.transform.parent.gameObject.SetActive(finished);
             if (!finished) return;
             var winner = boundGameManager.State == GameState.FamilyWin ? familyWinLabel : robberWinLabel;
+            string reason = boundGameManager.EndReason switch
+            {
+                RoundEndReason.Timeout => "Time ran out",
+                RoundEndReason.RobbersEliminated => "All robbers eliminated",
+                RoundEndReason.FamilyEliminated => "All family members eliminated",
+                RoundEndReason.TheftGoal => "Theft goal reached",
+                _ => string.Empty
+            };
+            if (reason.Length > 0)
+                winner += "\n<size=26>" + reason + "</size>";
             resultLabel.text = winner + "\n<size=22>Returning to lobby...</size>";
         }
 
