@@ -112652,8 +112652,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.3479223, y: 1.9134336, z: 1.2240257}
-  m_Center: {x: -0.00036853552, y: -0.022200048, z: -0.10087395}
+  m_Size: {x: 2.3479223, y: 1.9134336, z: 1.0449328}
+  m_Center: {x: -0.00036859512, y: -0.022200048, z: -0.011327475}
 --- !u!95 &1544724989
 Animator:
   serializedVersion: 7
