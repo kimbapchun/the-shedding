@@ -25,6 +25,7 @@ namespace TheShedding.UI.HUD
         [SerializeField] private Image skillIcon;
         [Tooltip("위 레이어. Image Type=Filled, Fill Method=Horizontal, Fill Origin=Left 권장.")]
         [SerializeField] private Image cooldownOverlay;
+        [Tooltip("남은 쿨타임 숫자. 프리팹의 Remaining 자식을 연결한다. 글꼴·색·위치는 프리팹에서 조정한다.")]
         [SerializeField] private TMP_Text remainingText;
 
         [Header("Skill Icons by Role")]
@@ -119,16 +120,23 @@ namespace TheShedding.UI.HUD
 
         private void ApplySkillIcon(Role role)
         {
-            if (skillIcon == null || skillIcons == null) return;
+            if (skillIcon == null) return;
+            int glyph = source == CooldownSource.Attack ? 11 : role switch
+            {
+                Role.Mother => 4, Role.Baby => 6, Role.Dog => 7, Role.Father => 8,
+                Role.Robber => 10, _ => -1
+            };
+            if (glyph >= 0) skillIcon.sprite = HudGlyphs.Get(glyph);
+            if (skillIcons == null) return;
             foreach (var entry in skillIcons)
             {
-                if (entry.role == role)
+                if (entry.role == role && entry.sprite != null)
                 {
                     skillIcon.sprite = entry.sprite;
                     return;
                 }
             }
-            // 매핑 없으면 프리팹 기본값 유지 (아이콘 PNG가 아직 안 준비된 Role도 자연스럽게 대응).
+
         }
 
         private bool TryGetCooldown(out float endTime, out float duration)

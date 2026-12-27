@@ -55,10 +55,89 @@ namespace TheShedding.Characters
             return hit;
         }
 
+        private readonly Dictionary<RobberController, Vector3> previousPositions = new();
+        private readonly Dictionary<RobberController, float> heard = new();
+        private readonly List<Vector3> marks = new();
+        private float nextSample, visibleUntil;
+        public event System.Action<Vector3[]> OnBarked;
+
+        private readonly List<RobberController> goneRobbers = new();
+
+        /// <summary>켜져 있으면 스스로 소음을 샘플링하고 표시한다. 끄면 SampleNoise 호출과 OnBarked 처리를 외부가 맡는다.</summary>
+        public bool HandlesNoiseItself { get; set; } = true;
+
+        public void SampleNoise()
+        {
+            if (!IsAlive())
+            {
+                previousPositions.Clear();
+                heard.Clear();
+                return;
+            }
+            if (Time.time < nextSample) return;
+            nextSample = Time.time + 0.2f;
+            ForgetDestroyedRobbers();
+            foreach (var robber in FindObjectsByType<RobberController>(FindObjectsSortMode.None))
+            {
+                var point = robber.transform.position;
+                if (previousPositions.TryGetValue(robber, out var last)
+                    && (point - last).sqrMagnitude > 0.01f && !robber.IsSitting && !robber.IsLying)
+                    heard[robber] = Time.time;
+                previousPositions[robber] = point;
+            }
+        }
+
+        private void ForgetDestroyedRobbers()
+        {
+            goneRobbers.Clear();
+            foreach (var robber in previousPositions.Keys)
+                if (robber == null) goneRobbers.Add(robber);
+            foreach (var robber in goneRobbers)
+            {
+                previousPositions.Remove(robber);
+                heard.Remove(robber);
+            }
+            goneRobbers.Clear();
+        }
+
+        private void LateUpdate()
+        {
+            if (HandlesNoiseItself) SampleNoise();
+        }
+
         protected override bool UseSkill()
         {
-            // TODO: SoundDetectionSystem.RevealNearbyNoise(transform.position, barkRadius)
-            return false;
+            var points = new List<Vector3>();
+            foreach (var entry in heard)
+            {
+                var target = entry.Key;
+                if (target == null || !target.IsAlive() || target.IsSitting || target.IsLying
+                    || Time.time - entry.Value > 0.6f) continue;
+                var point = previousPositions[target];
+                if ((point - transform.position).sqrMagnitude <= barkRadius * barkRadius) points.Add(point);
+            }
+            var heardPoints = points.ToArray();
+            OnBarked?.Invoke(heardPoints);
+            if (HandlesNoiseItself) ShowNoise(heardPoints);
+            return true;
+        }
+
+        public void ShowNoise(Vector3[] points)
+        {
+            marks.Clear();
+            marks.AddRange(points);
+            visibleUntil = Time.time + 2f;
+        }
+
+        private void OnGUI()
+        {
+            if (Time.time >= visibleUntil || !IsAlive() || Camera.main == null) return;
+            if (marks.Count == 0) GUI.Box(new Rect(Screen.width / 2f - 75, 96, 150, 28), "No noise nearby");
+            foreach (var point in marks)
+            {
+                var p = Camera.main.WorldToScreenPoint(point + Vector3.up);
+                if (p.z > 0f) GUI.Box(new Rect(p.x - 32, Screen.height - p.y - 14, 64, 28), "Noise!");
+            }
         }
 
         protected override void OnDrawGizmosSelected()

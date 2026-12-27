@@ -191,6 +191,8 @@ namespace TheShedding.Tests
             var previewField = typeof(MotherController).GetField("trapPreviewInstance", BindingFlags.Instance | BindingFlags.NonPublic);
             var preview = (GameObject)previewField.GetValue(ownerMother);
             Assert.IsNotNull(preview);
+            Assert.IsTrue(preview.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
+                .All(m => m != null && m.name == "TrapPreview"), "preview uses the dedicated material");
             Assert.IsFalse(preview.activeSelf, "preview hides during replicated cooldown");
             yield return Until(() => preview.activeSelf, "preview reappears after cooldown");
 
@@ -251,6 +253,11 @@ namespace TheShedding.Tests
             var boundCharacter = typeof(ProfilePortraitHUD)
                 .GetField("boundCharacter", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.AreSame(father.GetComponent<FatherController>(), boundCharacter.GetValue(profile));
+            var roleLabel = (TMPro.TMP_Text)typeof(ProfilePortraitHUD)
+                .GetField("roleLabel", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(profile);
+            Assert.IsNotNull(roleLabel, "role label wired in prefab");
+            Assert.IsTrue(roleLabel.gameObject.activeSelf);
+            Assert.AreEqual(nameof(Role.Father), roleLabel.text);
 
             father.Despawn();
             yield return Until(() => !profile.gameObject.activeSelf, "profile hidden after despawn");
