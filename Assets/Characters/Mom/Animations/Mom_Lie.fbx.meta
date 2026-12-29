@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: f71f282c29b6249d4aa0f6119902560c
+guid: 6bd72213bd32b47bd9c033de8eb2bd77
 ModelImporter:
   serializedVersion: 24501
   internalIDToNameTable: []
@@ -30,7 +30,36 @@ ModelImporter:
     animationWrapMode: 0
     extraExposedTransformPaths: []
     extraUserProperties: []
-    clipAnimations: []
+    clipAnimations:
+    - serializedVersion: 16
+      name: Mom_Lie
+      takeName: Scene
+      internalID: -623603649343465320
+      firstFrame: 1
+      lastFrame: 20
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: -0.15
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 0
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 1
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0.96
     isReadable: 0
   meshes:
     lODScreenPercentages: []
@@ -488,13 +517,13 @@ ModelImporter:
         length: 0
         modified: 0
     skeleton:
-    - name: Mom_Tpose(Clone)
+    - name: Mom_Mesh(Clone)
       parentName: 
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: Armature
-      parentName: Mom_Tpose(Clone)
+      parentName: Mom_Mesh(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0.000000037748947, y: 0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
@@ -824,7 +853,7 @@ ModelImporter:
       rotation: {x: -0.00000010430811, y: 0.0000038594, z: -0.0000035313997, w: 1}
       scale: {x: 1.0000001, y: 1, z: 0.9999999}
     - name: Mom_Mesh.001
-      parentName: Mom_Tpose(Clone)
+      parentName: Mom_Mesh(Clone)
       position: {x: -0.00000020890496, y: -0.000000005364418, z: -0.000000010132788}
       rotation: {x: -0.00000003709784, y: -7.275956e-12, z: 3.619789e-10, w: 1}
       scale: {x: 1, y: 1, z: 1}

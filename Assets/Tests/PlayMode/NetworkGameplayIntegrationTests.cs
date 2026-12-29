@@ -40,7 +40,7 @@ namespace TheShedding.Tests
         {
             yield return Connect();
             var robberObject = Spawn("Test_Robber", client.LocalClientId, Vector3.zero);
-            var motherObject = Spawn("Test_Mom", host.LocalClientId, new Vector3(0.6f, 0f, 0f));
+            var motherObject = Spawn("Mom", host.LocalClientId, new Vector3(0.6f, 0f, 0f));
             yield return Until(() => client.SpawnManager.SpawnedObjects.Count >= 2, "character replication");
             Stabilize();
             var robber = robberObject.GetComponent<RobberCharacterController>();
@@ -132,7 +132,7 @@ namespace TheShedding.Tests
         public IEnumerator Host_trap_placement_consumes_item_and_blocks_cooldown_replay()
         {
             yield return Connect();
-            var motherObject = Spawn("Test_Mom", host.LocalClientId, new Vector3(0.6f, 0f, 0f));
+            var motherObject = Spawn("Mom", host.LocalClientId, new Vector3(0.6f, 0f, 0f));
             yield return Until(() => client.SpawnManager.SpawnedObjects.ContainsKey(motherObject.NetworkObjectId), "character replication");
             Stabilize();
             var mother = motherObject.GetComponent<MotherController>();
@@ -173,7 +173,7 @@ namespace TheShedding.Tests
         {
             yield return Connect();
             var hostRobberObject = Spawn("Test_Robber", host.LocalClientId, Vector3.zero);
-            var remoteMotherObject = Spawn("Test_Mom", client.LocalClientId, new Vector3(0.6f, 0f, 0f));
+            var remoteMotherObject = Spawn("Mom", client.LocalClientId, new Vector3(0.6f, 0f, 0f));
             yield return Until(() => client.SpawnManager.SpawnedObjects.ContainsKey(remoteMotherObject.NetworkObjectId), "remote mother spawn");
             Stabilize();
             var hostRobber = hostRobberObject.GetComponent<RobberCharacterController>();
@@ -241,7 +241,7 @@ namespace TheShedding.Tests
             var profile = hudObject.GetComponentInChildren<ProfilePortraitHUD>(includeInactive: true);
             Assert.IsFalse(profile.gameObject.activeSelf);
 
-            var mother = Spawn("Test_Mom", client.LocalClientId, Vector3.zero);
+            var mother = Spawn("Mom", client.LocalClientId, Vector3.zero);
             yield return Until(() => client.SpawnManager.SpawnedObjects.ContainsKey(mother.NetworkObjectId),
                 "remote character spawned");
             Assert.IsFalse(profile.gameObject.activeSelf);
