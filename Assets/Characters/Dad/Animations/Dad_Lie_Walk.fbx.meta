@@ -32,11 +32,11 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: Dad_Lie_Walk
+      name: Scene
       takeName: Scene
       internalID: -623603649343465320
       firstFrame: 1
-      lastFrame: 63
+      lastFrame: 46
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
