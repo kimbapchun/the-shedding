@@ -12,7 +12,7 @@ public static class NetworkGameplaySetup
     public static void Configure()
     {
         foreach (string path in new[] {
-            "Assets/Prefabs/Characters/Dad.prefab", "Assets/Prefabs/Characters/Test_Mom.prefab",
+            "Assets/Prefabs/Characters/Dad.prefab", "Assets/Prefabs/Characters/Mom.prefab",
             "Assets/Prefabs/Characters/Test_Baby.prefab", "Assets/Prefabs/Characters/Test_Dog.prefab",
             "Assets/Prefabs/Characters/Test_Robber.prefab" })
         {
